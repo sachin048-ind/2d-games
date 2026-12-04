@@ -13,7 +13,7 @@
 // Same split as the HUD: Tutorial.view() returns display data; drawTutorialBox()
 // only draws it.
 
-import { CANVAS_W, CANVAS_H, TUTORIAL } from './config.js';
+import { CANVAS_W, CANVAS_H, TUTORIAL, font } from './config.js';
 import { roundRect, circle } from './renderer.js';
 
 
@@ -139,30 +139,30 @@ export function drawTutorialBox(ctx, view) {
   ctx.fillStyle = view.done ? '#ffffff' : '#2b2010';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 16px system-ui, sans-serif';
+  ctx.font = font(16, 900);
   ctx.fillText(view.done ? '✓' : String(view.number), x + 32, y + BOX_H / 2 + 1);
 
   // Title + text
   ctx.textAlign = 'left';
-  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.font = font(15, 800);
   ctx.fillStyle = '#fff6e0';
   ctx.fillText(view.title, x + 62, y + 22, BOX_W - 170);
-  ctx.font = '500 12.5px system-ui, sans-serif';
+  ctx.font = font(12.5, 500);
   ctx.fillStyle = 'rgba(255, 246, 224, 0.85)';
   ctx.fillText(view.text, x + 62, y + 44, BOX_W - 170);
 
   // Right side: step counter, progress, paused-timer note
   ctx.textAlign = 'right';
-  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.font = font(11, 700);
   ctx.fillStyle = 'rgba(255, 246, 224, 0.6)';
   ctx.fillText(`STEP ${view.number}/${view.total}`, x + BOX_W - 14, y + 16);
   if (view.progress) {
-    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.font = font(13, 800);
     ctx.fillStyle = '#ffd54a';
     ctx.fillText(view.progress, x + BOX_W - 14, y + 32);
   }
   if (view.timerPaused) {
-    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.font = font(10, 600);
     ctx.fillStyle = 'rgba(160, 220, 255, 0.85)';
     ctx.fillText('⏸ timer paused', x + BOX_W - 14, y + (view.progress ? 46 : 32));
   }

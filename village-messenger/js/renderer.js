@@ -3,7 +3,7 @@
 // canvas (getStaticLayer). Each frame only animated parts are drawn on top:
 // water waves, door markers, dogs, the player and effects.
 
-import { TILE, CANVAS_W, CANVAS_H, COLORS, TILE_TYPE as TT } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, TILE_TYPE as TT, font } from './config.js';
 
 /** Deterministic 0..1 noise per tile, so decoration never flickers. */
 function hash(x, y, salt = 0) {
@@ -205,12 +205,12 @@ function drawBuilding(g, b) {
     g.strokeRect(cx - 28, cy - 7, 16, 12);
     g.beginPath(); g.moveTo(cx - 28, cy - 7); g.lineTo(cx - 20, cy); g.lineTo(cx - 12, cy - 7); g.stroke();
     g.fillStyle = '#7a1f18';
-    g.font = 'bold 13px system-ui, sans-serif';
+    g.font = font(13, 700);
     g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText('POST', cx - 7, cy + 1);
   } else {
     // Family name painted on the roof
-    g.font = 'bold 10px system-ui, sans-serif';
+    g.font = font(10, 700);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(0, 0, 0, 0.35)';
     g.fillText(b.name.toUpperCase(), cx + 1, cy - 3);
@@ -224,7 +224,7 @@ function drawBuilding(g, b) {
     g.fill();
     g.strokeStyle = '#3a2a18'; g.lineWidth = 1.5; g.stroke();
     g.fillStyle = '#2b2b2b';
-    g.font = 'bold 11px system-ui, sans-serif';
+    g.font = font(11, 700);
     g.fillText(String(b.id), doorCx, plateY + plateH / 2 + 0.5);
   }
 
@@ -358,7 +358,7 @@ export function drawRoute(ctx, segments, { color, width, dash = [], offset = 0 }
 export function drawToast(ctx, text, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.font = font(16, 600);
   const w = Math.min(CANVAS_W - 40, ctx.measureText(text).width + 36);
   const x = (CANVAS_W - w) / 2, y = 42; // just below the HUD top bar
   ctx.fillStyle = COLORS.toastBg;
@@ -381,7 +381,7 @@ export function drawBanner(ctx, b) {
   ctx.scale(scale, scale);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 40px system-ui, sans-serif';
+  ctx.font = font(40, 900);
   ctx.lineWidth = 7;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = 'rgba(20, 16, 12, 0.85)';
@@ -389,7 +389,7 @@ export function drawBanner(ctx, b) {
   ctx.fillStyle = b.color;
   ctx.fillText(b.title, 0, 0);
   if (b.subtitle) {
-    ctx.font = '600 15px system-ui, sans-serif';
+    ctx.font = font(15, 600);
     const w = ctx.measureText(b.subtitle).width + 24;
     ctx.fillStyle = 'rgba(20, 16, 12, 0.8)';
     roundRect(ctx, -w / 2, 26, w, 26, 8);

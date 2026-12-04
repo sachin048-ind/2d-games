@@ -1,7 +1,7 @@
 // effects.js — short-lived visual feedback: toast messages, particle bursts,
 // screen shake, floating texts, the big trip popup and state fade transitions. Owned by the Game; purely cosmetic (no gameplay state).
 
-import { TILE, TIMERS, FX } from './config.js';
+import { TILE, TIMERS, FX, font } from './config.js';
 import { drawToast, drawParticles, drawBanner } from './renderer.js';
 
 export class Effects {
@@ -80,7 +80,7 @@ export class Effects {
     for (const f of this.floaters) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 2);
-      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.font = font(18, 700);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;

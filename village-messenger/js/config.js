@@ -8,6 +8,14 @@ export const ROWS = 20;                  // grid height (20 * 32 = 640)
 export const CANVAS_W = COLS * TILE;     // 960
 export const CANVAS_H = ROWS * TILE;     // 640
 
+// ------------------------------------------------------------------- fonts
+// One UI font everywhere: the same stack as --font-ui in css/style.css.
+export const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif';
+export const MONO_FAMILY = 'ui-monospace, "Cascadia Mono", Consolas, monospace';
+/** Canvas font string, e.g. font(14, 700) -> '700 14px system-ui, …'. */
+export const font = (size, weight = 400) => `${weight} ${size}px ${FONT_FAMILY}`;
+export const monoFont = (size, weight = 400) => `${weight} ${size}px ${MONO_FAMILY}`;
+
 export const MAX_DT = 0.05;              // clamp frame delta (tab switches, hitches)
 
 // ------------------------------------------------------------------ colors

@@ -21,7 +21,7 @@
 //   buildHazards(level, map) creates a level's hazards from level.hazards
 //                            plus a MudPatch for every tile-9 area
 
-import { TILE, TILE_TYPE, HAZARDS } from './config.js';
+import { TILE, TILE_TYPE, HAZARDS, font } from './config.js';
 import { HITBOX as PLAYER_BOX } from './player.js';
 import { shortestPath } from './pathfinding.js';
 import { roundRect, circle } from './renderer.js';
@@ -281,7 +281,7 @@ export class Dog extends Hazard {
       roundRect(ctx, cx - 6, cy - 32, 12, 15, 4);
       ctx.fill();
       ctx.fillStyle = chasing ? '#d62d20' : '#5a6b7a';
-      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.font = font(13, 700);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(chasing ? '!' : '?', cx, cy - 24);
     }

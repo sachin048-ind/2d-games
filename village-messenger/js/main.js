@@ -3,7 +3,7 @@
 //    frame, so a blank canvas immediately tells you setup is broken.
 // 2. Creates the Game and starts its requestAnimationFrame loop.
 
-import { CANVAS_W, CANVAS_H, COLORS } from './config.js';
+import { CANVAS_W, CANVAS_H, COLORS, font } from './config.js';
 import { Game } from './game.js';
 import { initAudioUnlock } from './audio.js';
 
@@ -15,11 +15,11 @@ function drawPlaceholder() {
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   ctx.fillStyle = COLORS.placeholderInk;
-  ctx.font = 'bold 48px system-ui, sans-serif';
+  ctx.font = font(48, 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('Village Messenger', CANVAS_W / 2, CANVAS_H / 2 - 12);
-  ctx.font = '18px system-ui, sans-serif';
+  ctx.font = font(18, 400);
   ctx.fillText('Loading…', CANVAS_W / 2, CANVAS_H / 2 + 32);
 }
 drawPlaceholder();

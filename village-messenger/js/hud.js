@@ -11,7 +11,7 @@
 // Floating popup texts (+100, PERFECT ROUTE, -3s Wrong House) live in
 // effects.js; the game spawns them from events.
 
-import { CANVAS_W, TIMERS } from './config.js';
+import { CANVAS_W, TIMERS, font } from './config.js';
 import { roundRect, circle } from './renderer.js';
 
 export const TOP_BAR_H = 32;   // covers the tree border row exactly
@@ -69,11 +69,13 @@ export function buildHudView(s, clock) {
 // Top bar: drawing (view -> pixels)
 // ====================================================================
 
+// Contrast: a near-opaque bar so text stays readable over bright grass and
+// roofs (labels ≈ 9:1, values ≈ 15:1 against the bar).
 const BAR = {
-  bg: 'rgba(18, 14, 10, 0.62)',
-  line: 'rgba(255, 240, 210, 0.18)',
-  label: 'rgba(243, 233, 214, 0.62)',
-  value: '#fff6e0',
+  bg: 'rgba(16, 12, 9, 0.86)',
+  line: 'rgba(255, 213, 74, 0.35)',
+  label: 'rgba(243, 233, 214, 0.82)',
+  value: '#fffaf0',
   danger: '#ff5a4a',
   heart: '#e8413a',
   heartEmpty: 'rgba(255, 255, 255, 0.22)',
@@ -83,13 +85,13 @@ const BAR = {
 const COL = { level: 12, score: 236, time: 330, lives: 430, satchel: 522, deliveries: 640, route: 730, steps: 822 };
 
 function label(ctx, text, x) {
-  ctx.font = '700 9px system-ui, sans-serif';
+  ctx.font = font(9, 700);
   ctx.fillStyle = BAR.label;
   ctx.fillText(text, x, 9);
 }
 
 function value(ctx, text, x, color = BAR.value, y = 22) {
-  ctx.font = '700 14px system-ui, sans-serif';
+  ctx.font = font(14, 700);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
 }
@@ -122,7 +124,7 @@ function envelope(ctx, x, y, slot) {
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';           // flap
   ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + w / 2, y + h / 2); ctx.lineTo(x + w - 1, y + 1); ctx.stroke();
-  ctx.font = '800 9px system-ui, sans-serif';
+  ctx.font = font(9, 800);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.fillText(String(slot.number), x + w / 2, y + h - 3);
@@ -141,7 +143,7 @@ export function drawTopBar(ctx, view) {
   ctx.textAlign = 'left';
 
   // Level name (single line, vertically centred)
-  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.font = font(15, 800);
   ctx.fillStyle = BAR.value;
   ctx.fillText(view.level, COL.level, 21);
 
@@ -267,6 +269,16 @@ export class Hud {
         <div class="logo" aria-hidden="true"><span></span></div>
         <h1>Village Messenger</h1>
         <p class="tagline">Deliver every letter. Waste no steps.</p>
+        <section class="how-to" aria-label="How to play">
+          <h2>How to play</h2>
+          <ol>
+            <li><b>Pick up</b>: stand on the Post Office doormat and press <kbd>E</kbd> (your satchel holds 3).</li>
+            <li><b>Deliver</b>: follow the coloured envelope to the matching house and press <kbd>E</kbd> at its door.</li>
+            <li><b>Plan</b>: fewer steps = better score. Hold <kbd>Shift</kbd> to see targets and distances.</li>
+            <li><b>Survive</b>: in Level 2, dogs and carts cost a life and make you drop a letter.</li>
+          </ol>
+          <p class="keys"><kbd>WASD</kbd>/<kbd>Arrows</kbd> move · <kbd>E</kbd> interact · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute</p>
+        </section>
         <div class="level-list">${buttons}</div>
         ${progress.highScore ? `<p class="high-score">High score: <b>${progress.highScore}</b></p>` : ''}
         <p class="press-start">Press <kbd>ENTER</kbd> to start</p>

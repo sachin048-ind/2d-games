@@ -16,7 +16,7 @@
 // A "session" holds everything for one attempt at one level; restarting a
 // level simply builds a fresh session.
 
-import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, SCORE, FX } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, SCORE, FX, font, monoFont } from './config.js';
 import level1 from './levels/level1.js';
 import level2 from './levels/level2.js';
 import { TileMap } from './map.js';
@@ -823,7 +823,7 @@ export class Game {
     if (live) {
       drawRoute(ctx, [live.path], { color: COLORS.liveRoute, width: 3, offset: 3 });
       ctx.save();
-      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.font = font(12, 700);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       live.order.forEach((t, i) => {
@@ -840,7 +840,7 @@ export class Game {
     const lines = [`F4 · Par ${s.optimal.cost} steps (gold, dashed)`];
     if (live) lines.push(`Best from here: ${live.length} steps (cyan)`);
     ctx.save();
-    ctx.font = '12px ui-monospace, Consolas, monospace';
+    ctx.font = monoFont(12);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16;
@@ -862,7 +862,7 @@ export class Game {
     if (s) lines.push(`Tile ${s.player.tx},${s.player.ty}  Par ${s.optimal.cost}`);
 
     ctx.save();
-    ctx.font = '12px ui-monospace, Consolas, monospace';
+    ctx.font = monoFont(12);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16;

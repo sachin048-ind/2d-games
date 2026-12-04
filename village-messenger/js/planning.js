@@ -12,7 +12,7 @@
 //
 // Same split as the HUD: build*() reads game state, draw*() only draws.
 
-import { TILE, CANVAS_W, CANVAS_H, COLORS } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, font } from './config.js';
 import { bestRouteLength } from './pathfinding.js';
 import { roundRect, circle, drawRoute } from './renderer.js';
 import { TOP_BAR_H } from './hud.js';
@@ -57,7 +57,7 @@ export function drawTargetEnvelope(ctx, marker, time) {
   if (marker.count > 1) {
     circle(ctx, x + w, y, 6, '#ffffff');
     ctx.fillStyle = '#222';
-    ctx.font = '800 9px system-ui, sans-serif';
+    ctx.font = font(9, 800);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`×${marker.count}`, x + w, y + 0.5);
@@ -102,7 +102,7 @@ export function buildPlanningView(s) {
 function distanceLabel(ctx, a, b, dist, color) {
   const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
   const text = dist.toFixed(1);
-  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.font = font(11, 700);
   const w = ctx.measureText(text).width + 10;
   ctx.fillStyle = 'rgba(10, 8, 6, 0.85)';
   roundRect(ctx, mx - w / 2, my - 8, w, 16, 5);
@@ -140,7 +140,7 @@ export function drawPlanningView(ctx, view, time) {
     ctx.strokeStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(t.x, t.y, 13, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 13px system-ui, sans-serif';
+    ctx.font = font(13, 900);
     ctx.fillText(String(t.number), t.x, t.y + 0.5);
   }
 
@@ -153,7 +153,7 @@ export function drawPlanningView(ctx, view, time) {
   // Caption: the timer is still running.
   const blink = Math.floor(time * 2) % 2 === 0;
   const caption = `PLANNING VIEW · ${view.mode === 'satchel' ? 'your satchel' : 'all remaining letters'} · straight-line distances in tiles`;
-  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.font = font(13, 700);
   const w = ctx.measureText(caption).width + 44;
   const y = TOP_BAR_H + 26;
   ctx.fillStyle = 'rgba(10, 8, 6, 0.85)';
