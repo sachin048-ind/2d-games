@@ -66,6 +66,7 @@ export const COLORS = Object.freeze({
   optimalRoute: 'rgba(255, 205, 40, 0.95)',
   playerRoute: 'rgba(40, 120, 255, 0.7)',
   liveRoute: 'rgba(60, 220, 255, 0.9)',  // F4 best route for the satchel
+  teachRoute: 'rgba(255, 255, 255, 0.32)', // Level 1 first-trip guide (faint dots)
   toastBg: 'rgba(25, 22, 18, 0.85)',
   toastInk: '#fff6e0',
   placeholderInk: '#f3e9d6',

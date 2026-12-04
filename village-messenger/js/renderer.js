@@ -310,7 +310,7 @@ export function drawDeliveredCheck(ctx, house, age) {
 }
 
 /** Pulsing ring + bouncing arrow over a doorstep. */
-export function drawDoorMarker(ctx, door, time, color) {
+export function drawDoorMarker(ctx, door, time, color, { arrow = true } = {}) {
   const cx = door.x * TILE + TILE / 2, cy = door.y * TILE + TILE / 2;
   const pulse = (Math.sin(time * 5) + 1) / 2;
   ctx.strokeStyle = color;
@@ -320,6 +320,7 @@ export function drawDoorMarker(ctx, door, time, color) {
   ctx.arc(cx, cy, 10 + pulse * 4, 0, Math.PI * 2);
   ctx.stroke();
   ctx.globalAlpha = 1;
+  if (!arrow) return;
   const ay = cy - 30 + Math.sin(time * 6) * 4;
   ctx.fillStyle = color;
   ctx.strokeStyle = 'rgba(0,0,0,0.6)';

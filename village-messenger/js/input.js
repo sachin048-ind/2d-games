@@ -23,6 +23,7 @@ export const KEY_BINDINGS = Object.freeze({
   // Extras
   back: ['Escape'],                 // close / pause / back to menu
   quit: ['KeyQ'],                   // quit to menu from the pause screen
+  plan: ['ShiftLeft', 'ShiftRight'], // hold: planning view
   mute: ['KeyM'],
   debug: ['F3'],                    // FPS overlay
   debugPath: ['F4'],                // optimal-path overlay

@@ -69,6 +69,6 @@ export default {
     'Guard <b>dogs</b> patrol the roads. A bite costs a <b>life</b> (you have <b>3</b>), <b>+10 steps</b>, and sends your letters back to the Post Office.',
     'Your satchel holds <b>3 letters</b> and there are 6 to deliver, so plan your trips (number keys pick specific letters). Par is <b>hidden</b> until the end.',
     'Wrong door? <kbd>E</kbd> at a house with no letter for it costs <b>3 seconds</b>.',
-    `You have <b>${TIMERS.LEVEL2_LIMIT} seconds</b>, and the clock runs while you plan.`,
+    `You have <b>${TIMERS.LEVEL2_LIMIT} seconds</b>. Hold <kbd>Shift</kbd> for the planning view, but the clock keeps running.`,
   ],
 };

@@ -27,6 +27,10 @@ import { LetterManager } from './letters.js';
 import { TripTracker } from './trips.js';
 import { Input } from './input.js';
 import { Hud, buildHudView, drawTopBar, TOP_BAR_H } from './hud.js';
+import {
+  buildTargetMarkers, drawTargetEnvelope, buildPlanningView, drawPlanningView,
+  buildFirstTripGuide, drawFirstTripGuide,
+} from './planning.js';
 import { Effects } from './effects.js';
 import { evaluateRun } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
@@ -99,9 +103,14 @@ function createStates(g) {
       update(dt) { g.updatePlaying(dt); },
       render(ctx) {
         g.renderWorld(ctx, { markers: true });
+        // Hold SHIFT: planning view (the timer keeps running in update).
+        if (g.session.planning) drawPlanningView(ctx, buildPlanningView(g.session), g.clock);
         g.fx.drawScreen(ctx);
       },
-      exit() { g.hud.hideMailPanel(); },
+      exit() {
+        g.session.planning = false;
+        g.hud.hideMailPanel();
+      },
     },
 
     // ----------------------------------------------------------- PAUSED
@@ -289,6 +298,8 @@ export class Game {
     const session = {
       index, level, map, distances, optimal,
       liveRoute: null,            // F4 overlay cache: best route for the satchel
+      firstTripGuide: null,       // Level 1 teaching path cache (planning.js)
+      planning: false,            // SHIFT planning view active
       staticLayer: getStaticLayer(level.id, map), // built once per level
       player: new Player(office.x, office.y),
       mail,
@@ -393,6 +404,9 @@ export class Game {
     const s = this.session, I = this.input, p = s.player;
 
     if (I.wasPressed('pause', 'back')) { this.changeState(STATE.PAUSED); return; }
+
+    // Planning view is shown while SHIFT is held; nothing is paused.
+    s.planning = I.isDown('plan');
 
     // Timer
     s.elapsed += dt;
@@ -550,9 +564,15 @@ export class Game {
     drawWaterShimmer(ctx, s.map, this.clock);
 
     if (markers) {
-      // A marker on each house door whose letter is in the satchel, in that letter's colour.
-      for (const [houseId, letter] of s.mail.carriedByHouse()) {
-        drawDoorMarker(ctx, s.map.house(houseId).door, this.clock, letter.color);
+      // Level 1: faint optimal path for the first trip (teaching aid).
+      const guide = buildFirstTripGuide(s);
+      if (guide) drawFirstTripGuide(ctx, guide);
+
+      // Each door you carry a letter for: a ring on the doorstep and a
+      // bobbing envelope above it, in that letter's colour.
+      for (const marker of buildTargetMarkers(s)) {
+        drawDoorMarker(ctx, marker.door, this.clock, marker.color, { arrow: false });
+        drawTargetEnvelope(ctx, marker, this.clock);
       }
       if (s.mail.carried.length === 0 && s.mail.hasWaiting()) {
         drawDoorMarker(ctx, s.map.office.door, this.clock, COLORS.officeMarker);
