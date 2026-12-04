@@ -14,8 +14,12 @@ export const MAX_DT = 0.05;              // clamp frame delta (tab switches, hit
 
 // ----------------------------------------------------------------- hazards
 export const BITE_PENALTY_STEPS = 10;
-export const DOG_HIT_RADIUS = 0.7;       // in tiles, centre-to-centre
-export const DOG_ALERT_RADIUS = 3;       // dogs show "!" when the player is this close
+export const HAZARDS = Object.freeze({
+  DOG_CHASE_RADIUS: 4,       // tiles: a patrolling dog starts chasing inside this
+  DOG_GIVE_UP_RADIUS: 5.5,   // tiles: and walks back to its route beyond this
+  ROADBLOCK_PERIOD: 8,       // seconds between barricade toggles
+  ROADBLOCK_WARNING: 1.5,    // seconds of blinking before a toggle
+});
 
 // ----------------------------------------------------------------- letters
 export const SATCHEL_CAPACITY = 3;       // letters carried at once (levels may override)

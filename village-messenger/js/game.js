@@ -22,7 +22,7 @@ import level2 from './levels/level2.js';
 import { TileMap } from './map.js';
 import { DistanceTable, computeOptimalRoute, bestRouteLength } from './pathfinding.js';
 import { Player } from './player.js';
-import { Dog } from './hazards.js';
+import { buildHazards } from './hazards.js';
 import { LetterManager } from './letters.js';
 import { TripTracker } from './trips.js';
 import { Tutorial, drawTutorialBox } from './tutorial.js';
@@ -37,7 +37,7 @@ import { evaluateRun, starRating } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import {
-  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawDeliveredCheck, drawDog, drawRoute,
+  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawDeliveredCheck, drawRoute,
 } from './renderer.js';
 
 export const LEVELS = [level1, level2];
@@ -314,13 +314,15 @@ export class Game {
     const office = map.office.door;
     const mail = new LetterManager(level.letters, map, level.capacity);
     // Distances between the Post Office door and every house door, computed
-    // once at level load and shared by Par and the F4 route overlay.
-    const distances = new DistanceTable(map);
+    // at level load with every barricade open. Par and trip scoring always use
+    // this fixed table (waiting at a barricade costs time, never steps).
+    const parTable = new DistanceTable(map);
     const tutorial = level.guidedTutorial ? new Tutorial() : null;
-    const optimal = this.computePar({ level, map, distances, mail, tutorial }, office);
+    const optimal = this.computePar({ level, map, parTable, mail, tutorial }, office);
     if (!optimal.reachable) console.warn(`Level ${level.id}: some doorstep is unreachable`);
     const session = {
-      index, level, map, distances, optimal,
+      index, level, map, parTable, optimal,
+      distances: parTable,        // live table: rebuilt when a RoadBlock toggles (F4, guides)
       liveRoute: null,            // F4 overlay cache: best route for the satchel
       firstTripGuide: null,       // Level 1 teaching path cache (planning.js)
       planning: false,            // SHIFT planning view active
@@ -328,7 +330,7 @@ export class Game {
       staticLayer: getStaticLayer(level.id, map), // built once per level
       player: new Player(office.x, office.y),
       mail,
-      dogs: level.dogs.map((d) => new Dog(d)),
+      hazards: buildHazards(level, map), // dogs, carts, mud patches, roadblocks
       steps: 0,
       bites: 0,
       lives: level.lives ?? null, // hearts (Level 2); null = no lives system
@@ -336,7 +338,7 @@ export class Game {
       wrongDoors: 0,
       score: 0,                   // live score: deliveries + trip route bonuses
       deliveryPoints: 0,          // +100 per delivered letter
-      trips: new TripTracker(distances, office),
+      trips: new TripTracker(parTable, office),
       deliveredHouses: new Map(), // houseId -> clock time it was completed (for the pop-in)
       trail: [[{ x: office.x, y: office.y }]],
       hintsShown: new Set(),
@@ -350,9 +352,9 @@ export class Game {
    * guided tutorial fixes the first two trips (one handed-out letter, then a
    * full satchel of 3), so Par is the best route that follows those steps.
    */
-  computePar({ level, map, distances, mail, tutorial }, start) {
+  computePar({ level, map, parTable, mail, tutorial }, start) {
     const doors = level.letters.map((def) => map.house(def.house).door);
-    return computeOptimalRoute(distances, start, doors, mail.capacity, {
+    return computeOptimalRoute(parTable, start, doors, mail.capacity, {
       firstTrip: tutorial ? [mail.letters[0].id] : [],
       secondTripSize: tutorial ? mail.capacity : 0,
     });
@@ -527,8 +529,13 @@ export class Game {
     }
 
     // Hazards
-    for (const dog of s.dogs) dog.update(dt, p);
-    if (p.invuln <= 0 && s.dogs.some((d) => d.hits(p))) this.bite();
+    // Hazards: every one moves/ticks, then damaging ones are AABB-tested.
+    const env = { player: p, map: s.map, onMapChanged: () => this.onMapChanged() };
+    for (const h of s.hazards) h.update(dt, env);
+    if (p.invuln <= 0) {
+      const hit = s.hazards.find((h) => h.damaging && h.hits(p));
+      if (hit) this.hurt(hit);
+    }
 
     // Mail panel visibility
     if (s.map.isOfficeDoor(p.tx, p.ty) && !s.mail.allDelivered()) this.hud.showMailPanel(s.mail, s.map);
@@ -592,7 +599,16 @@ export class Game {
     if (s.mail.carriedHouseIds().has(building.id)) this.hint(`door-${building.id}`, `Press E to deliver to No.${building.id} ${building.name}.`);
   }
 
-  bite() {
+  /** A RoadBlock opened or closed: rebuild the live distance table. */
+  onMapChanged() {
+    const s = this.session;
+    s.distances = new DistanceTable(s.map);
+    s.liveRoute = null;
+    s.firstTripGuide = null;
+  }
+
+  /** A damaging hazard (dog, cart) touched the player. */
+  hurt(hazard) {
     const s = this.session, p = s.player;
     s.bites++;
     s.steps += BITE_PENALTY_STEPS;
@@ -602,7 +618,7 @@ export class Game {
       s.lives--;
       if (s.lives <= 0) {
         sfx.bite();
-        this.changeState(STATE.GAME_OVER, { reason: 'lives' });
+        this.changeState(STATE.GAME_OVER, { reason: 'lives', by: hazard.kind });
         return;
       }
     }
@@ -614,7 +630,8 @@ export class Game {
     s.trail.push([{ x: office.x, y: office.y }]);
     this.fx.shakeScreen(0.35);
     sfx.bite();
-    this.fx.say(`Woof! Bitten: +${BITE_PENALTY_STEPS} steps${lost ? `, ${lost} letter${lost > 1 ? 's' : ''} sent back to the office` : ''}.`);
+    const what = hazard.kind === 'cart' ? 'Run over by a cart!' : 'Woof! Bitten!';
+    this.fx.say(`${what} +${BITE_PENALTY_STEPS} steps${lost ? `, ${lost} letter${lost > 1 ? 's' : ''} sent back to the office` : ''}.`);
   }
 
   /** Scores the open trip, adds its route bonus and shows the popup. */
@@ -660,6 +677,7 @@ export class Game {
 
     ctx.drawImage(s.staticLayer, 0, 0);
     drawWaterShimmer(ctx, s.map, this.clock);
+    for (const h of s.hazards) if (h.layer === 'ground') h.draw(ctx, this.clock); // mud, barricades
 
     if (markers) {
       // Level 1: faint optimal path for the first trip (teaching aid).
@@ -687,7 +705,7 @@ export class Game {
       drawRoute(ctx, s.trail, { color: COLORS.playerRoute, width: 4, offset: 3 });
     }
 
-    for (const dog of s.dogs) drawDog(ctx, dog);
+    for (const h of s.hazards) if (h.layer === 'actor') h.draw(ctx, this.clock);
 
     const p = s.player;
     const blink = p.invuln > 0 && Math.floor(this.clock * 12) % 2 === 0;

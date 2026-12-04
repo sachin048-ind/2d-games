@@ -333,48 +333,7 @@ export function drawDoorMarker(ctx, door, time, color, { arrow = true } = {}) {
 
 // The player sprite is drawn by Player.draw() in player.js.
 
-export function drawDog(ctx, dog) {
-  const cx = dog.x * TILE + TILE / 2, cy = dog.y * TILE + TILE / 2;
-  const angle = Math.atan2(dog.vy, dog.vx);
-  const leg = Math.sin(dog.anim) * 3;
-
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + 9, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(angle);
-  // Legs
-  ctx.fillStyle = '#5c3a1f';
-  ctx.fillRect(4 + leg, -9, 4, 4); ctx.fillRect(4 - leg, 5, 4, 4);
-  ctx.fillRect(-8 - leg, -9, 4, 4); ctx.fillRect(-8 + leg, 5, 4, 4);
-  // Tail (wagging)
-  ctx.strokeStyle = '#7a4c28'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-16, Math.sin(dog.anim * 2) * 5); ctx.stroke();
-  ctx.lineCap = 'butt';
-  // Body
-  ctx.fillStyle = COLORS.dog;
-  ctx.beginPath(); ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#6b4224';
-  ctx.beginPath(); ctx.ellipse(-2, 0, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
-  // Head, ears, snout
-  circle(ctx, 11, 0, 6.5, '#9a6a40');
-  ctx.fillStyle = '#4a2d16';
-  ctx.beginPath(); ctx.ellipse(9, -6, 3, 2, 0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(9, 6, 3, 2, -0.5, 0, Math.PI * 2); ctx.fill();
-  circle(ctx, 17, 0, 2.2, '#222');
-  ctx.restore();
-
-  if (dog.alert) {
-    ctx.fillStyle = '#fff';
-    roundRect(ctx, cx - 6, cy - 32, 12, 15, 4);
-    ctx.fill();
-    ctx.fillStyle = '#d62d20';
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('!', cx, cy - 24);
-  }
-}
+// Dogs, carts, mud patches and barricades draw themselves (hazards.js).
 
 /** Draws a tile path (array or array of segments) through tile centres. */
 export function drawRoute(ctx, segments, { color, width, dash = [], offset = 0 }) {

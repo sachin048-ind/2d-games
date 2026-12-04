@@ -3,7 +3,8 @@
 // Layout notes:
 //  - The flooded river splits the village; bridges at cols 7 and 22 only.
 //  - Mud (9) costs 2 steps per tile and halves walking speed.
-//  - Four dogs patrol fixed rails (tile waypoints, walked back and forth).
+//  - Hazards: 3 chasing dogs, a fast cart on the south road, mud patches
+//    (tile 9) and two bridge barricades that alternate every 8 s.
 
 import { TIMERS } from '../config.js';
 import { gridFromStrings } from '../map.js';
@@ -57,16 +58,23 @@ export default {
     { house: 5 },
     { house: 7 },
   ],
-  dogs: [
-    { path: [{ x: 8, y: 13 }, { x: 21, y: 13 }], speed: 3.2 },
-    { path: [{ x: 23, y: 5 }, { x: 23, y: 9 }], speed: 2.2 },
-    { path: [{ x: 2, y: 17 }, { x: 27, y: 17 }], speed: 4.0, offset: 12 },
-    { path: [{ x: 1, y: 9 }, { x: 7, y: 9 }], speed: 2.0 },
+  // Mud (tile 9) becomes MudPatch hazards automatically.
+  hazards: [
+    // Dogs patrol, chase within 4 tiles, then walk back to their route.
+    { type: 'dog', path: [{ x: 8, y: 13 }, { x: 21, y: 13 }], speed: 3.2 },
+    { type: 'dog', path: [{ x: 23, y: 5 }, { x: 23, y: 9 }], speed: 2.2 },
+    { type: 'dog', path: [{ x: 1, y: 9 }, { x: 6, y: 9 }], speed: 2.0 },
+    // A fast cart on the south road, where the houses' doors are.
+    { type: 'cart', lane: [{ x: 2, y: 17 }, { x: 27, y: 17 }], speed: 6, offset: 12 },
+    // Barricades on the two bridges alternate every 8 s: one is always open.
+    { type: 'roadblock', tile: { x: 7, y: 10 }, startOpen: true },
+    { type: 'roadblock', tile: { x: 22, y: 10 }, startOpen: false },
   ],
   intro: [
     'A storm flooded the village. Only the two <b>bridges</b> cross the river.',
     '<b>Mud</b> costs <b>2 steps</b> per tile and slows you down.',
-    'Guard <b>dogs</b> patrol the roads. A bite costs a <b>life</b> (you have <b>3</b>), <b>+10 steps</b>, and sends your letters back to the Post Office.',
+    'Guard <b>dogs</b> chase you if you come within 4 tiles, and a fast <b>cart</b> runs the south road. A hit costs a <b>life</b> (you have <b>3</b>), <b>+10 steps</b>, and sends your letters back to the Post Office.',
+    'The bridges have <b>barricades</b> that swap every 8 seconds: one bridge is always open. Watch the countdown ring.',
     'Your satchel holds <b>3 letters</b> and there are 6 to deliver, so plan your trips (number keys pick specific letters). Par is <b>hidden</b> until the end.',
     'Wrong door? <kbd>E</kbd> at a house with no letter for it costs <b>3 seconds</b>.',
     `You have <b>${TIMERS.LEVEL2_LIMIT} seconds</b>. Hold <kbd>Shift</kbd> for the planning view, but the clock keeps running.`,

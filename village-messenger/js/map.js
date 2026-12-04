@@ -38,6 +38,8 @@ export class TileMap {
     this.cols = COLS;
     this.rows = ROWS;
     this.tiles = grid.map((r) => r.slice());
+    // Runtime blocks on top of the grid (e.g. a closed RoadBlock barricade).
+    this.dynamicBlocked = new Uint8Array(COLS * ROWS);
 
     this.office = null;
     this.houses = [];
@@ -57,7 +59,14 @@ export class TileMap {
   /** Tile code at (col, row); out-of-bounds reads as a tree (solid). */
   getTile(col, row) { return this.inBounds(col, row) ? this.tiles[row][col] : TREE; }
 
-  isWalkable(col, row) { return WALKABLE_TILES.has(this.getTile(col, row)); }
+  isWalkable(col, row) {
+    return WALKABLE_TILES.has(this.getTile(col, row)) && !this.dynamicBlocked[this.index(col, row)];
+  }
+
+  /** Blocks / unblocks a tile at runtime (hazards). Out-of-bounds is ignored. */
+  setBlocked(col, row, blocked) {
+    if (this.inBounds(col, row)) this.dynamicBlocked[this.index(col, row)] = blocked ? 1 : 0;
+  }
 
   /** Pixel position -> tile coordinates. */
   worldToTile(x, y) { return { col: Math.floor(x / TILE), row: Math.floor(y / TILE) }; }

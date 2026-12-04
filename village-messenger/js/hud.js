@@ -319,7 +319,7 @@ export class Hud {
           <tr><th>Avg trip efficiency</th><td>${r.tripEfficiency === null ? '—' : pct(r.tripEfficiency)}</td></tr>
           <tr><th>Steps / Par</th><td>${r.steps} / ${r.par} → +${r.efficiencyBonus}</td></tr>
           ${r.timeLimit ? `<tr><th>Time left bonus</th><td>${mmss(r.timeLeft)} × 10 = +${r.timeBonus}</td></tr>` : ''}
-          ${r.bites ? `<tr><th>Dog bites</th><td>${r.bites} → −${r.bitePenalty}</td></tr>` : ''}
+          ${r.bites ? `<tr><th>Hazard hits</th><td>${r.bites} → −${r.bitePenalty}</td></tr>` : ''}
           <tr class="total"><th>Level score</th><td>${r.score}</td></tr>
           <tr class="sub"><th>Run total</th><td>${run.total}${run.newHigh ? ' · <span class="new-best">New high score!</span>' : ''}</td></tr>
         </table>
@@ -336,7 +336,7 @@ export class Hud {
   showGameOver(level, mail, { reason, finalScore, highScore, newHigh }) {
     const title = reason === 'lives' ? 'Out of lives!' : "Time's up!";
     const why = reason === 'lives'
-      ? 'The guard dogs got the better of you: no lives left.'
+      ? 'The dogs and carts got the better of you: no lives left.'
       : 'The timer reached 0:00 before every letter was delivered.';
     this.show(`
       <div class="card small">

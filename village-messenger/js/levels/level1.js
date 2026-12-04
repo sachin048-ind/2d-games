@@ -66,7 +66,7 @@ export default {
     { house: 4 },
     { house: 5 },
   ],
-  dogs: [],
+  hazards: [], // tutorial: no hazards
   intro: [
     'Welcome, new messenger! Instruction boxes at the bottom of the screen guide you step by step.',
     'There are <b>6 letters</b> and <b>120 seconds</b>. The clock stays <b>paused</b> during the first three steps.',
