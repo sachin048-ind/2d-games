@@ -31,7 +31,7 @@ import { evaluateRun } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import {
-  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawPlayer, drawDog, drawRoute,
+  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawDog, drawRoute,
 } from './renderer.js';
 
 export const LEVELS = [level1, level2];
@@ -350,26 +350,22 @@ export class Game {
       if (left <= TIMERS.WARNING && Math.ceil(left) !== Math.ceil(left + dt)) sfx.tick();
     }
 
-    // Standing still: number keys pick letters at the counter; interact
-    // (E / Space) fills the bag at the office or delivers on a doorstep.
-    if (!p.moving) {
-      const n = I.slotPressed();
-      if (n) this.toggleLetter(n - 1);
-      if (I.wasPressed('interact')) this.interact();
-    }
+    // Number keys pick letters at the counter; interact (E / Space) fills
+    // the bag at the office or delivers on a doorstep.
+    const n = I.slotPressed();
+    if (n) this.toggleLetter(n - 1);
+    if (I.wasPressed('interact')) this.interact();
 
-    // Movement (one tile per move; held keys chain moves).
-    if (p.update(dt)) {
-      this.onArrive();
+    // Smooth pixel movement; the player reports each tile its centre enters.
+    const move = {
+      x: (I.isDown('right') ? 1 : 0) - (I.isDown('left') ? 1 : 0),
+      y: (I.isDown('down') ? 1 : 0) - (I.isDown('up') ? 1 : 0),
+    };
+    for (const tile of p.update(dt, move, s.map)) {
+      s.steps += tile.cost;
+      if (tile.cost > 1) sfx.mud(); else sfx.step();
+      this.onEnterTile(tile);
       if (!this.is(STATE.PLAYING)) return;
-    }
-    if (!p.moving) {
-      const dir = I.direction();
-      if (dir && p.tryMove(dir, s.map)) {
-        const cost = s.map.stepCost(p.tx, p.ty);
-        s.steps += cost;
-        if (cost > 1) sfx.mud(); else sfx.step();
-      }
     }
 
     // Hazards
@@ -377,13 +373,13 @@ export class Game {
     if (p.invuln <= 0 && s.dogs.some((d) => d.hits(p))) this.bite();
 
     // Mail panel visibility
-    if (!p.moving && s.map.isOfficeDoor(p.tx, p.ty) && !s.mail.allDelivered()) this.hud.showMailPanel(s.mail, s.map);
+    if (s.map.isOfficeDoor(p.tx, p.ty) && !s.mail.allDelivered()) this.hud.showMailPanel(s.mail, s.map);
     else this.hud.hideMailPanel();
   }
 
   toggleLetter(index) {
     const s = this.session;
-    if (!this.is(STATE.PLAYING) || s.player.moving || !s.map.isOfficeDoor(s.player.tx, s.player.ty)) return;
+    if (!this.is(STATE.PLAYING) || !s.map.isOfficeDoor(s.player.tx, s.player.ty)) return;
     const letter = s.mail.undelivered[index];
     const result = s.mail.toggle(letter);
     if (result === 'taken') sfx.pickup();
@@ -410,11 +406,12 @@ export class Game {
     if (this.session.level.tutorial) this.hint('pickup', 'Walk to the glowing doorsteps to deliver. Fewer steps = better grade!');
   }
 
-  onArrive() {
-    const s = this.session, p = s.player;
-    s.trail[s.trail.length - 1].push({ x: p.tx, y: p.ty });
+  /** Called for every tile the player's centre enters. */
+  onEnterTile(tile) {
+    const s = this.session;
+    s.trail[s.trail.length - 1].push({ x: tile.x, y: tile.y });
 
-    const building = s.map.buildingAtDoor(p.tx, p.ty);
+    const building = s.map.buildingAtDoor(tile.x, tile.y);
     if (!building) return;
 
     if (building.isOffice) {
@@ -422,19 +419,20 @@ export class Game {
       return;
     }
     // Delivery is automatic on arrival; interact on a doorstep repeats the check.
-    this.tryDeliver();
+    this.tryDeliver({ tile });
   }
 
   /** Delivers carried letters for the house whose doorstep the player is on. */
-  tryDeliver({ explicit = false } = {}) {
+  tryDeliver({ explicit = false, tile = null } = {}) {
     const s = this.session, p = s.player;
-    const building = s.map.buildingAtDoor(p.tx, p.ty);
+    const at = tile ?? { x: p.tx, y: p.ty };
+    const building = s.map.buildingAtDoor(at.x, at.y);
     if (!building || building.isOffice) return;
 
     const n = s.mail.deliverTo(building.id);
     if (n) {
       sfx.deliver();
-      this.fx.burst(p.tx, p.ty, building.color);
+      this.fx.burst(at.x, at.y, building.color);
       const left = s.mail.letters.length - s.mail.deliveredCount;
       this.fx.say(left
         ? `Delivered to the ${building.name}s! ${left} letter${left > 1 ? 's' : ''} to go.`
@@ -454,7 +452,7 @@ export class Game {
     const lost = s.mail.returnAll();
     this.fx.burst(p.tx, p.ty, '#ffffff');
     const office = s.map.office.door;
-    p.reset(office.x, office.y);
+    p.teleport(office.x, office.y);
     p.invuln = TIMERS.BITE_INVULN;
     s.trail.push([{ x: office.x, y: office.y }]);
     this.fx.shakeScreen(0.35);
@@ -503,7 +501,7 @@ export class Game {
 
     const p = s.player;
     const blink = p.invuln > 0 && Math.floor(this.clock * 12) % 2 === 0;
-    if (!blink) drawPlayer(ctx, p, s.mail.carried.length);
+    if (!blink) p.draw(ctx, s.mail.carried.length);
 
     this.fx.drawWorld(ctx);
     ctx.restore();

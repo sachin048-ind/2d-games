@@ -12,7 +12,7 @@ function hash(x, y, salt = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
-function roundRect(g, x, y, w, h, r) {
+export function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
   g.arcTo(x + w, y, x + w, y + h, r);
@@ -22,7 +22,7 @@ function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
-function circle(g, x, y, r, fill) {
+export function circle(g, x, y, r, fill) {
   g.fillStyle = fill;
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
@@ -304,55 +304,7 @@ export function drawDoorMarker(ctx, door, time, color) {
   ctx.fill(); ctx.stroke();
 }
 
-export function drawPlayer(ctx, p, carrying) {
-  const cx = p.x * TILE + TILE / 2, cy = p.y * TILE + TILE / 2;
-  const step = p.moving ? Math.sin(p.walk) : 0;
-  const bob = Math.abs(step) * -1.5;
-  const side = p.dir === 'left' ? -1 : 1;
-
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + 12, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-  // Legs
-  ctx.fillStyle = '#1d2f55';
-  ctx.fillRect(cx - 5, cy + 4 + step * 2, 4, 7);
-  ctx.fillRect(cx + 1, cy + 4 - step * 2, 4, 7);
-
-  // Mail bag behind the body when facing up, otherwise in front.
-  const drawBag = () => {
-    ctx.fillStyle = COLORS.mailbag;
-    roundRect(ctx, cx + side * 5 - 5, cy - 1 + bob, 10, 9, 2);
-    ctx.fill();
-    if (carrying > 0) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx + side * 5 - 3, cy - 3 + bob, 6, 4);
-    }
-  };
-  if (p.dir === 'up') drawBag();
-
-  // Body (uniform)
-  ctx.fillStyle = COLORS.uniform;
-  roundRect(ctx, cx - 7, cy - 5 + bob, 14, 12, 4);
-  ctx.fill();
-  ctx.strokeStyle = '#6b4a22'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx - 6, cy - 4 + bob); ctx.lineTo(cx + 6, cy + 5 + bob); ctx.stroke();
-  if (p.dir !== 'up') drawBag();
-
-  // Head + cap
-  circle(ctx, cx, cy - 10 + bob, 6.5, COLORS.skin);
-  ctx.fillStyle = COLORS.cap;
-  ctx.beginPath(); ctx.arc(cx, cy - 11 + bob, 6.8, Math.PI, 0); ctx.fill();
-  const brim = { up: [0, -6], down: [0, -4], left: [-6, -6], right: [6, -6] }[p.dir];
-  ctx.fillRect(cx + brim[0] - 5, cy - 11 + bob + (p.dir === 'down' ? 2 : 0), 10, 2.5);
-  // Eyes
-  ctx.fillStyle = '#222';
-  if (p.dir === 'down') {
-    ctx.fillRect(cx - 3, cy - 8 + bob, 1.8, 2); ctx.fillRect(cx + 1.5, cy - 8 + bob, 1.8, 2);
-  } else if (p.dir !== 'up') {
-    ctx.fillRect(cx + side * 3, cy - 8 + bob, 1.8, 2);
-  }
-}
+// The player sprite is drawn by Player.draw() in player.js.
 
 export function drawDog(ctx, dog) {
   const cx = dog.x * TILE + TILE / 2, cy = dog.y * TILE + TILE / 2;
