@@ -16,7 +16,7 @@
 // A "session" holds everything for one attempt at one level; restarting a
 // level simply builds a fresh session.
 
-import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, BITE_PENALTY_STEPS, SCORE } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, SCORE } from './config.js';
 import level1 from './levels/level1.js';
 import level2 from './levels/level2.js';
 import { TileMap } from './map.js';
@@ -141,6 +141,8 @@ function createStates(g) {
           deliveryScore: s.deliveryPoints, tripBonus: s.trips.totalBonus,
           tripEfficiency: s.trips.averageEfficiency, tripCount: s.trips.completed.length,
           deliveries: s.mail.deliveredCount,
+          // Safe Delivery: levels with lives, finished without losing one.
+          safeDelivery: s.lives !== null && s.lives === s.level.lives,
         });
         g.result = r;
         g.run.results[s.index] = r;            // replaying a level overwrites its entry
@@ -607,13 +609,18 @@ export class Game {
     s.firstTripGuide = null;
   }
 
-  /** A damaging hazard (dog, cart) touched the player. */
+  /**
+   * A damaging hazard (dog, cart) touched the player:
+   *   1. lose 1 life (0 lives -> GAME_OVER)
+   *   2. one random carried letter drops and returns to the Post Office queue
+   *   3. the current trip ends and is scored on what it delivered; if letters
+   *      are still carried, a new trip starts from here
+   *   4. invulnerable (blinking) for TIMERS.HIT_INVULN seconds
+   *   5. knocked back 1 tile away from the hazard
+   */
   hurt(hazard) {
     const s = this.session, p = s.player;
     s.bites++;
-    s.steps += BITE_PENALTY_STEPS;
-    this.fx.floatText(p.tx, p.ty, `+${BITE_PENALTY_STEPS} steps`, COLORS.penalty);
-    if (s.trips.active) this.finishTrip('bitten'); // penalty steps count against this trip
     if (s.lives !== null) {
       s.lives--;
       if (s.lives <= 0) {
@@ -622,16 +629,25 @@ export class Game {
         return;
       }
     }
-    const lost = s.mail.returnAll();
+
+    const dropped = s.mail.dropRandom();
+    if (s.trips.active) this.finishTrip('hit');
+    if (s.mail.carried.length) s.trips.start(s.steps, { x: p.tx, y: p.ty });
+    s.liveRoute = null;
+
+    p.invuln = TIMERS.HIT_INVULN;
+    const dir = hazard.knockbackDir(p);
+    p.knockBack(dir.x, dir.y);
+
     this.fx.burst(p.tx, p.ty, '#ffffff');
-    const office = s.map.office.door;
-    p.teleport(office.x, office.y);
-    p.invuln = TIMERS.BITE_INVULN;
-    s.trail.push([{ x: office.x, y: office.y }]);
-    this.fx.shakeScreen(0.35);
+    this.fx.shakeScreen(0.3);
+    this.fx.floatText(p.tx, p.ty, '−1 life', COLORS.penalty);
     sfx.bite();
-    const what = hazard.kind === 'cart' ? 'Run over by a cart!' : 'Woof! Bitten!';
-    this.fx.say(`${what} +${BITE_PENALTY_STEPS} steps${lost ? `, ${lost} letter${lost > 1 ? 's' : ''} sent back to the office` : ''}.`);
+    const what = hazard.kind === 'cart' ? 'Hit by a cart!' : 'Woof! Bitten!';
+    const lostText = dropped
+      ? ` You dropped the letter for No.${dropped.targetHouseId}: it went back to the Post Office.`
+      : '';
+    this.fx.say(`${what} −1 life.${lostText}`, TIMERS.TOAST + 1);
   }
 
   /** Scores the open trip, adds its route bonus and shows the popup. */

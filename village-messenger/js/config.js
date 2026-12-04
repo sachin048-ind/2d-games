@@ -13,12 +13,13 @@ export const PLAYER_SPEED = 6.5;         // tiles per second on normal ground
 export const MAX_DT = 0.05;              // clamp frame delta (tab switches, hitches)
 
 // ----------------------------------------------------------------- hazards
-export const BITE_PENALTY_STEPS = 10;
 export const HAZARDS = Object.freeze({
   DOG_CHASE_RADIUS: 4,       // tiles: a patrolling dog starts chasing inside this
   DOG_GIVE_UP_RADIUS: 5.5,   // tiles: and walks back to its route beyond this
   ROADBLOCK_PERIOD: 8,       // seconds between barricade toggles
   ROADBLOCK_WARNING: 1.5,    // seconds of blinking before a toggle
+  KNOCKBACK_TILES: 1,        // a hit shoves the player this far…
+  KNOCKBACK_TIME: 0.15,      // …over this many seconds
 });
 
 // ----------------------------------------------------------------- letters
@@ -28,7 +29,7 @@ export const SATCHEL_CAPACITY = 3;       // letters carried at once (levels may 
 export const TIMERS = Object.freeze({
   LEVEL1_LIMIT: 120,        // tutorial; frozen during guided steps 1–3
   LEVEL2_LIMIT: 150,        // 10 letters; par (~127 steps) is ~20s of walking, the rest is for hazards
-  BITE_INVULN: 1.6,         // grace period after a dog bite
+  HIT_INVULN: 1.5,          // invulnerable (blinking) after a hazard hit
   WRONG_DOOR_PENALTY: 3,    // seconds added for pressing E at the wrong house
   TOAST: 2.6,               // on-screen message duration
   HINT: 4,                  // tutorial hint duration
@@ -119,7 +120,8 @@ export const SCORE = Object.freeze({
   DELIVERY: 100,            // base points per delivered letter
   EFFICIENCY_MAX: 1000,     // × (par / steps) at level end
   TIME_BONUS_PER_SEC: 10,   // per second left on timed levels
-  BITE_PENALTY: 50,         // per dog bite
+  BITE_PENALTY: 50,         // per hazard hit
+  SAFE_DELIVERY: 200,       // level end bonus: no lives lost (levels with lives)
 });
 
 // Victory star rating: per level, 0.75 × efficiency (par / steps) + 0.25 ×

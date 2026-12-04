@@ -320,6 +320,7 @@ export class Hud {
           <tr><th>Steps / Par</th><td>${r.steps} / ${r.par} → +${r.efficiencyBonus}</td></tr>
           ${r.timeLimit ? `<tr><th>Time left bonus</th><td>${mmss(r.timeLeft)} × 10 = +${r.timeBonus}</td></tr>` : ''}
           ${r.bites ? `<tr><th>Hazard hits</th><td>${r.bites} → −${r.bitePenalty}</td></tr>` : ''}
+          ${r.safeBonus ? `<tr><th>Safe Delivery</th><td>no lives lost → +${r.safeBonus}</td></tr>` : ''}
           <tr class="total"><th>Level score</th><td>${r.score}</td></tr>
           <tr class="sub"><th>Run total</th><td>${run.total}${run.newHigh ? ' · <span class="new-best">New high score!</span>' : ''}</td></tr>
         </table>

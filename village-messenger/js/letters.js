@@ -125,7 +125,19 @@ export class LetterManager {
     return matching;
   }
 
-  /** Dog bite: carried letters go back to the queue (in their original order). */
+  /**
+   * Hazard hit: one random carried letter falls out and goes back to the
+   * Post Office queue (keeping its original queue position). Returns it, or null.
+   */
+  dropRandom(random = Math.random) {
+    const carried = this.carried;
+    if (!carried.length) return null;
+    const letter = carried[Math.floor(random() * carried.length)];
+    letter.state = 'office';
+    return letter;
+  }
+
+  /** Every carried letter goes back to the queue (in their original order). */
   returnAll() {
     const carried = this.carried;
     for (const l of carried) l.state = 'office';

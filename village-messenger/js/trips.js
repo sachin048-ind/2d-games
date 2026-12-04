@@ -7,10 +7,12 @@
 //                satchel empties but letters still wait at the office, the
 //                trip stays open until this return, because walking back is
 //                part of a good multi-trip route
-//   'bitten'   — a dog sends the player back (the bite penalty counts as steps)
+//   'hit'      — a hazard hits the player (a letter drops); the trip is
+//                scored on what it delivered, and a new trip starts from
+//                the hit position if letters are still carried
 //
 // For each trip:
-//   actual     = steps taken since the pickup (incl. mud and bite penalties)
+//   actual     = steps taken since the pickup (incl. mud and knockback)
 //   optimal    = bestRouteLength from the pickup point through the doors of
 //                the letters delivered on this trip (+ the walk back to the
 //                office if the trip ended there)

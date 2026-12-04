@@ -101,6 +101,15 @@ export class Hazard {
   /** AABB collision with the player's hitbox. */
   hits(player) { return overlaps(this.bounds, playerBox(player)); }
 
+  /** Direction to knock the player back: away from the hazard's centre. */
+  knockbackDir(player) {
+    const b = this.bounds;
+    const dx = player.px - (b.x + b.w / 2), dy = player.py - (b.y + b.h / 2);
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return { x: 0, y: 1 };
+    // Snap to the dominant axis so the push is a clean one-tile shove.
+    return Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  }
+
   update() {}
   draw() {}
 }
@@ -263,6 +272,12 @@ export class Cart extends Hazard {
     const p = pingPong(this.rail.points, this.rail.segLengths, this.rail.length, this.s);
     this.px = p.x; this.py = p.y;
     this.dir = this.horizontal ? p.dx : p.dy;  // +1 / -1 along the lane
+  }
+
+  /** A cart shoves the player sideways, off its lane (not along it). */
+  knockbackDir(player) {
+    if (this.horizontal) return { x: 0, y: player.py < this.py ? -1 : 1 };
+    return { x: player.px < this.px ? -1 : 1, y: 0 };
   }
 
   update(dt) {

@@ -85,7 +85,7 @@ export default {
     'Hedges line the <b>main roads</b>, and <b>carts</b> race along them. The fast way east or west is the dangerous way.',
     'The <b>centre bridge</b> is the short way south, but a barricade closes it every 8 s and a <b>dog</b> guards its exit. The <b>west bridge</b> is safe but longer.',
     '<b>Mud fields</b> look like shortcuts, but each mud tile costs <b>2 steps</b> and slows you down.',
-    'A hit from a dog or cart costs a <b>life</b>, <b>+10 steps</b>, and sends your letters back to the Post Office. Par is <b>hidden</b> until the end.',
+    'A hit from a dog or cart costs a <b>life</b>, knocks you back, and makes you <b>drop a random letter</b> (it returns to the Post Office). Lose no lives for a <b>+200 Safe Delivery</b> bonus. Par is <b>hidden</b> until the end.',
     `Hold <kbd>Shift</kbd> to plan, but the clock keeps running.`,
   ],
 };

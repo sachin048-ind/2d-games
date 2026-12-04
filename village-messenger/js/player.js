@@ -14,7 +14,7 @@
 // corner-crossing counts the tile it cut through too, so a route can never
 // score fewer steps than the 4-directional Par computed by pathfinding.js.
 
-import { TILE, PLAYER_SPEED } from './config.js';
+import { TILE, PLAYER_SPEED, HAZARDS } from './config.js';
 import { roundRect, circle } from './renderer.js';
 
 export const HITBOX = 20;                 // px, square, centred on the player
@@ -36,7 +36,7 @@ export class Player {
     this.teleport(col, row);
   }
 
-  /** Moves instantly to a tile centre (spawn / after a dog bite). Steps are kept. */
+  /** Moves instantly to a tile centre (spawn). Steps are kept. */
   teleport(col, row) {
     this.px = col * TILE + TILE / 2;      // centre, in pixels
     this.py = row * TILE + TILE / 2;
@@ -46,6 +46,18 @@ export class Player {
     this.walkTime = 0;
     this.frame = 0;                       // walk-bob frame: 0 or 1
     this.invuln = 0;
+    this.knock = null;                    // active knockback, see knockBack()
+  }
+
+  /**
+   * Hit by a hazard: slide `HAZARDS.KNOCKBACK_TILES` tiles along (dirX, dirY)
+   * over HAZARDS.KNOCKBACK_TIME seconds, stopping at walls. Input is ignored
+   * meanwhile. Tiles entered still count as steps (the player really moved).
+   */
+  knockBack(dirX, dirY) {
+    const len = Math.hypot(dirX, dirY) || 1;
+    const distance = HAZARDS.KNOCKBACK_TILES * TILE;
+    this.knock = { dx: dirX / len, dy: dirY / len, left: distance, speed: distance / HAZARDS.KNOCKBACK_TIME };
   }
 
   /** Position in tile units with tile centres at integers (used by dogs). */
@@ -60,6 +72,7 @@ export class Player {
    */
   update(dt, input, map) {
     if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+    if (this.knock) return this.updateKnockback(dt, map);
 
     let { x: ix, y: iy } = input;
     this.moving = ix !== 0 || iy !== 0;
@@ -85,6 +98,17 @@ export class Player {
     this.walkTime += dt;
     this.frame = Math.floor(this.walkTime / WALK_FRAME_TIME) % 2;
 
+    return this.trackTile(map);
+  }
+
+  updateKnockback(dt, map) {
+    const k = this.knock;
+    const step = Math.min(k.left, k.speed * dt);
+    const freeX = !k.dx || this.moveAxis('x', k.dx * step, map);
+    const freeY = !k.dy || this.moveAxis('y', k.dy * step, map);
+    k.left -= step;
+    if (k.left <= 0 || (!freeX && !freeY)) this.knock = null; // done, or pinned to a wall
+    this.moving = false;
     return this.trackTile(map);
   }
 
