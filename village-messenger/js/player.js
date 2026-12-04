@@ -58,6 +58,18 @@ export class Player {
     this.knock = { dx: dirX / len, dy: dirY / len, left: distance, speed: distance / HAZARDS.KNOCKBACK_TIME };
   }
 
+  /**
+   * Moves the player without counting steps (e.g. pushed off a barricade
+   * that closed under them). Cancels any knockback in progress.
+   */
+  placeAt(px, py) {
+    this.px = px;
+    this.py = py;
+    this.tx = Math.floor(px / TILE);
+    this.ty = Math.floor(py / TILE);
+    this.knock = null;
+  }
+
   /** Position in tile units with tile centres at integers (used by dogs). */
   get x() { return this.px / TILE - 0.5; }
   get y() { return this.py / TILE - 0.5; }

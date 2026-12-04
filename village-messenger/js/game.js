@@ -250,6 +250,10 @@ export class Game {
     this.fpsTimer = 0;
     this.lastFrameMs = 0;
 
+    // Pause automatically when the tab is hidden or the window loses focus.
+    window.addEventListener('blur', () => this.autoPause());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
+
     this.states = createStates(this);
     this.stateName = null;
     this.state = null;
@@ -298,7 +302,8 @@ export class Game {
 
   update(dt) {
     this.clock += dt;
-    this.fx.update(dt);
+    // Popups, particles and fades freeze while paused (they resume afterwards).
+    if (!this.is(STATE.PAUSED)) this.fx.update(dt);
     const I = this.input;
 
     // Global actions, available in every state.
@@ -584,7 +589,7 @@ export class Game {
 
     // Hazards
     // Hazards: every one moves/ticks, then damaging ones are AABB-tested.
-    const env = { player: p, map: s.map, onMapChanged: () => this.onMapChanged() };
+    const env = { player: p, map: s.map, hazards: s.hazards, onMapChanged: (h, info) => this.onMapChanged(h, info) };
     for (const h of s.hazards) {
       h.update(dt, env);
       if (h.alerted) { sfx.bark(); h.alerted = false; } // a dog just started chasing
@@ -657,8 +662,9 @@ export class Game {
   }
 
   /** A RoadBlock opened or closed: rebuild the live distance table. */
-  onMapChanged() {
+  onMapChanged(hazard, { pushedPlayer = false } = {}) {
     const s = this.session;
+    if (pushedPlayer) this.fx.say('The barricade closed: you were pushed off the bridge.');
     s.distances = new DistanceTable(s.map);
     s.liveRoute = null;
     s.firstTripGuide = null;

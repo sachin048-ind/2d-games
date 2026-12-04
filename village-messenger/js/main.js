@@ -30,6 +30,4 @@ initAudioUnlock();
 const game = new Game(canvas);
 game.start();
 
-// Pause automatically when the player switches tabs or windows.
-document.addEventListener('visibilitychange', () => { if (document.hidden) game.autoPause(); });
-window.addEventListener('blur', () => game.autoPause());
+// Tab switches / window blur auto-pause inside Game (see Game constructor).

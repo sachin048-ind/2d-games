@@ -48,6 +48,39 @@ function boxBlocked(cx, cy, size, map) {
   return false;
 }
 
+/**
+ * Moves an entity (player or dog) whose box overlaps a blocked tile to the
+ * nearest tile centre where its box fits. Breadth-first over walkable tiles,
+ * so "nearest" means fewest tiles away, then shortest pixel distance.
+ * Returns true if it moved.
+ */
+export function pushToNearestWalkable(ent, size, map, maxRadius = 6) {
+  if (!boxBlocked(ent.px, ent.py, size, map)) return false;
+  const start = toTile(ent.px, ent.py);
+  const seen = new Set([`${start.x},${start.y}`]);
+  let frontier = [start];
+  for (let r = 0; r <= maxRadius && frontier.length; r++) {
+    const fits = frontier
+      .filter((t) => map.isWalkable(t.x, t.y))
+      .map(tileCenter)
+      .filter((c) => !boxBlocked(c.x, c.y, size, map))
+      .sort((a, b) => Math.hypot(a.x - ent.px, a.y - ent.py) - Math.hypot(b.x - ent.px, b.y - ent.py));
+    if (fits.length) {
+      if (ent.placeAt) ent.placeAt(fits[0].x, fits[0].y); else { ent.px = fits[0].x; ent.py = fits[0].y; }
+      return true;
+    }
+    const next = [];
+    for (const t of frontier) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = { x: t.x + dx, y: t.y + dy }, k = `${n.x},${n.y}`;
+        if (!seen.has(k) && map.inBounds(n.x, n.y)) { seen.add(k); next.push(n); }
+      }
+    }
+    frontier = next;
+  }
+  return false;
+}
+
 /** Axis-separated move with tile collision (slides along walls). */
 function moveWithCollision(ent, dx, dy, size, map) {
   if (dx && !boxBlocked(ent.px + dx, ent.py, size, map)) ent.px += dx;
@@ -434,16 +467,20 @@ export class RoadBlock extends Hazard {
   /** Seconds until the next toggle (for the countdown ring). */
   get timeToToggle() { return this.period - (this.time % this.period); }
 
-  update(dt, { player, map, onMapChanged }) {
+  update(dt, { player, map, hazards = [], onMapChanged }) {
     this.time += dt;
     const want = this.wantsOpen;
     if (this.applied && want === this.open) return;
-    // Never close on top of the player: wait until they have stepped off.
-    if (!want && this.hits(player)) return;
     this.open = want;
     this.applied = true;
     map.setBlocked(this.tile.x, this.tile.y, !this.open);
-    onMapChanged?.(this);
+    // Closing on top of someone: push them to the nearest walkable tile.
+    let pushedPlayer = false;
+    if (!this.open) {
+      pushedPlayer = pushToNearestWalkable(player, PLAYER_BOX, map);
+      for (const h of hazards) if (h.kind === 'dog') pushToNearestWalkable(h, HAZARDS.DOG_BOX, map);
+    }
+    onMapChanged?.(this, { pushedPlayer });
   }
 
   draw(ctx, time) {
