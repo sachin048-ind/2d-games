@@ -3,7 +3,7 @@
 // Movement is smooth pixel movement:
 //   - input is a direction vector (8 directions, normalised so diagonals
 //     aren't faster); the sprite faces one of 4 directions
-//   - speed = PLAYER_SPEED tiles/s × tile speed modifier (road 1.2, mud 0.5)
+//   - speed = PLAYER.SPEED tiles/s × tile speed modifier (road 1.2, mud 0.5)
 //   - a 20×20 AABB hitbox collides with non-walkable tiles, resolved one
 //     axis at a time, so pushing into a wall at an angle slides along it
 //   - "corner assist" nudges the player into 1-tile gaps when they are
@@ -14,14 +14,12 @@
 // corner-crossing counts the tile it cut through too, so a route can never
 // score fewer steps than the 4-directional Par computed by pathfinding.js.
 
-import { TILE, PLAYER_SPEED, HAZARDS } from './config.js';
+import { TILE, PLAYER, HAZARDS } from './config.js';
 import { roundRect, circle } from './renderer.js';
 
-export const HITBOX = 20;                 // px, square, centred on the player
+export const HITBOX = PLAYER.HITBOX;      // px, square, centred on the player (config)
 const HALF = HITBOX / 2;
-const EPS = 0.01;                         // keeps the box just off wall edges
-const ASSIST_RANGE = 12;                  // px of misalignment corner assist forgives
-const WALK_FRAME_TIME = 0.14;             // seconds per walk-bob frame
+const EPS = 0.01;                         // keeps the box just off wall edges (geometry, not tuning)
 
 const COLORS = {
   uniform: '#2e5aa8', trousers: '#1d2f55', cap: '#1f3c78', skin: '#f2c79b',
@@ -85,7 +83,7 @@ export class Player {
     this.face(ix, iy);
     if (ix && iy) { ix *= Math.SQRT1_2; iy *= Math.SQRT1_2; }
 
-    const speed = PLAYER_SPEED * TILE * map.getSpeedModifier(this.tx, this.ty);
+    const speed = PLAYER.SPEED * TILE * map.getSpeedModifier(this.tx, this.ty);
     const dist = speed * dt;
 
     // Axis-separated movement: X first, then Y. A blocked axis is clamped
@@ -96,7 +94,7 @@ export class Player {
     if (blockedY && ix === 0) this.cornerAssist('y', Math.sign(iy), dist, map);
 
     this.walkTime += dt;
-    this.frame = Math.floor(this.walkTime / WALK_FRAME_TIME) % 2;
+    this.frame = Math.floor(this.walkTime / PLAYER.WALK_FRAME_TIME) % 2;
 
     return this.trackTile(map);
   }
@@ -161,7 +159,7 @@ export class Player {
     const centerTile = Math.floor(this[along] / TILE);
     const target = centerTile * TILE + TILE / 2;
     const offset = target - this[along];
-    if (Math.abs(offset) < 0.5 || Math.abs(offset) > ASSIST_RANGE) return;
+    if (Math.abs(offset) < 0.5 || Math.abs(offset) > PLAYER.CORNER_ASSIST) return;
 
     const aheadCol = axis === 'x' ? this.tx + sign : centerTile;
     const aheadRow = axis === 'x' ? centerTile : this.ty + sign;

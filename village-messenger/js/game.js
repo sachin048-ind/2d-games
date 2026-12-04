@@ -16,7 +16,7 @@
 // A "session" holds everything for one attempt at one level; restarting a
 // level simply builds a fresh session.
 
-import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, SCORE } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, SCORE, FX } from './config.js';
 import level1 from './levels/level1.js';
 import level2 from './levels/level2.js';
 import { TileMap } from './map.js';
@@ -404,7 +404,7 @@ export class Game {
       s.elapsed += TIMERS.WRONG_DOOR_PENALTY;
       this.fx.floatText(house.door.x, house.door.y, `−${TIMERS.WRONG_DOOR_PENALTY}s Wrong House`, COLORS.penalty);
       sfx.wrong();
-      this.fx.shakeScreen(0.15);
+      this.fx.shakeScreen(FX.WRONG_DOOR_SHAKE);
       this.fx.say(`Wrong door! No letter for No.${house.id} ${house.name}: −${TIMERS.WRONG_DOOR_PENALTY}s`);
     });
   }
@@ -655,7 +655,7 @@ export class Game {
     p.knockBack(dir.x, dir.y);
 
     this.fx.burst(p.tx, p.ty, '#ffffff');
-    this.fx.shakeScreen(0.3);
+    this.fx.shakeScreen(FX.HIT_SHAKE);
     this.fx.floatText(p.tx, p.ty, '−1 life', COLORS.penalty);
     sfx.hit();
     const what = hazard.kind === 'cart' ? 'Hit by a cart!' : 'Woof! Bitten!';

@@ -1,7 +1,7 @@
 // effects.js — short-lived visual feedback: toast messages, particle bursts,
 // screen shake, floating texts, the big trip popup and state fade transitions. Owned by the Game; purely cosmetic (no gameplay state).
 
-import { TILE, TIMERS } from './config.js';
+import { TILE, TIMERS, FX } from './config.js';
 import { drawToast, drawParticles, drawBanner } from './renderer.js';
 
 export class Effects {
@@ -23,8 +23,9 @@ export class Effects {
   /** Confetti-like burst centred on a tile. */
   burst(tx, ty, color) {
     const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2, speed = 60 + Math.random() * 80;
+    const n = FX.BURST_PARTICLES;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, speed = 60 + Math.random() * 80;
       this.particles.push({
         x: cx, y: cy, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 40,
         life: 0.7, maxLife: 0.7, size: 4 + Math.random() * 3,

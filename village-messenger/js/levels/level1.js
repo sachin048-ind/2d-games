@@ -11,7 +11,7 @@
 //    detours: the obvious road is not always the shortest route.
 //  - Roads (1) are 20% faster to walk on but cost the same steps as grass.
 
-import { TIMERS } from '../config.js';
+import { LEVEL_TUNING } from '../config.js';
 import { gridFromStrings } from '../map.js';
 
 export default {
@@ -19,7 +19,8 @@ export default {
   name: 'Morning Round',
   tag: 'Tutorial',
   // capacity: omitted -> SATCHEL_CAPACITY (3)
-  timeLimit: TIMERS.LEVEL1_LIMIT,
+  // Read from config each time a level starts, so it can be tuned live.
+  get timeLimit() { return LEVEL_TUNING[1].TIME_LIMIT; },
   showPar: true,
   tutorial: true,
   guidedTutorial: true, // step-by-step instruction boxes (tutorial.js)
@@ -67,9 +68,9 @@ export default {
     { house: 5 },
   ],
   hazards: [], // tutorial: no hazards
-  intro: [
+  get intro() { return [
     'Welcome, new messenger! Instruction boxes at the bottom of the screen guide you step by step.',
-    'There are <b>6 letters</b> and <b>120 seconds</b>. The clock stays <b>paused</b> during the first three steps.',
+    `There are <b>6 letters</b> and <b>${LEVEL_TUNING[1].TIME_LIMIT} seconds</b>. The clock stays <b>paused</b> during the first three steps.`,
     'Score = <b>Par ÷ your steps</b>. Par is the shortest possible route, so plan before you walk!',
-  ],
+  ]; },
 };

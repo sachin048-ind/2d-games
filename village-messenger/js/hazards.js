@@ -116,7 +116,6 @@ export class Hazard {
 
 // =================================================================== Dog
 
-const DOG_BOX = 18;
 
 export class Dog extends Hazard {
   /**
@@ -128,8 +127,8 @@ export class Dog extends Hazard {
   constructor({ path, speed = 3, chaseSpeed = null, offset = 0 }) {
     super('dog', { damaging: true });
     this.rail = rail(path);
-    this.speed = speed * TILE;
-    this.chaseSpeed = (chaseSpeed ?? speed * 1.35) * TILE;
+    this.baseSpeed = speed;          // tiles/s; scaled live by HAZARDS.DOG_SPEED_SCALE
+    this.baseChaseSpeed = chaseSpeed; // tiles/s or null = baseSpeed × HAZARDS.DOG_CHASE_FACTOR
     this.s = (offset * TILE) % (2 * this.rail.length || 1);
     this.mode = 'patrol';       // 'patrol' | 'chase' | 'return'
     this.alerted = false;       // one-frame event: just started chasing (game plays a bark)
@@ -139,7 +138,13 @@ export class Dog extends Hazard {
     this.placeOnRail();
   }
 
-  get bounds() { return centeredBox(this.px, this.py, DOG_BOX, DOG_BOX); }
+  get bounds() { return centeredBox(this.px, this.py, HAZARDS.DOG_BOX, HAZARDS.DOG_BOX); }
+
+  /** Pixels per second, read live from the tuning config. */
+  get speed() { return this.baseSpeed * HAZARDS.DOG_SPEED_SCALE * TILE; }
+  get chaseSpeed() {
+    return (this.baseChaseSpeed ?? this.baseSpeed * HAZARDS.DOG_CHASE_FACTOR) * HAZARDS.DOG_SPEED_SCALE * TILE;
+  }
 
   placeOnRail() {
     const p = pingPong(this.rail.points, this.rail.segLengths, this.rail.length, this.s);
@@ -179,7 +184,7 @@ export class Dog extends Hazard {
     const here = toTile(this.px, this.py);
     const step = this.chaseSpeed * map.getSpeedModifier(here.x, here.y) * dt;
     this.vx = dx / len; this.vy = dy / len;
-    moveWithCollision(this, this.vx * step, this.vy * step, DOG_BOX, map);
+    moveWithCollision(this, this.vx * step, this.vy * step, HAZARDS.DOG_BOX, map);
   }
 
   /** Plans an A* path back to the point on the rail where the chase began. */
@@ -261,7 +266,7 @@ export class Cart extends Hazard {
   constructor({ lane, speed = 6, offset = 0 }) {
     super('cart', { damaging: true });
     this.rail = rail(lane);
-    this.speed = speed * TILE;
+    this.baseSpeed = speed;          // tiles/s; scaled live by HAZARDS.CART_SPEED_SCALE
     this.s = (offset * TILE) % (2 * this.rail.length || 1);
     this.horizontal = lane[0].y === lane[1].y;
     this.travelled = 0;          // drives wheel rotation
@@ -269,8 +274,11 @@ export class Cart extends Hazard {
   }
 
   get bounds() {
-    return this.horizontal ? centeredBox(this.px, this.py, 28, 22) : centeredBox(this.px, this.py, 22, 28);
+    const { CART_LENGTH: l, CART_WIDTH: w } = HAZARDS;
+    return this.horizontal ? centeredBox(this.px, this.py, l, w) : centeredBox(this.px, this.py, w, l);
   }
+
+  get speed() { return this.baseSpeed * HAZARDS.CART_SPEED_SCALE * TILE; }
 
   place() {
     const p = pingPong(this.rail.points, this.rail.segLengths, this.rail.length, this.s);

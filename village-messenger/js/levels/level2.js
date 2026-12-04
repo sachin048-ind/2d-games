@@ -12,7 +12,9 @@
 //  - Par (shortest steps) uses the risky lines; the safest full route costs
 //    about 17% more steps. Every leg is a risk-vs-efficiency decision.
 
-import { TIMERS } from '../config.js';
+import { LEVEL_TUNING } from '../config.js';
+
+const T = LEVEL_TUNING[2];
 import { gridFromStrings } from '../map.js';
 
 export default {
@@ -20,8 +22,9 @@ export default {
   name: 'Storm Season',
   tag: 'Hard',
   // capacity: omitted -> SATCHEL_CAPACITY (3)
-  timeLimit: TIMERS.LEVEL2_LIMIT,
-  lives: 3,
+  // Read from config each time the level starts (live-tunable).
+  get timeLimit() { return T.TIME_LIMIT; },
+  get lives() { return T.LIVES; },
   showPar: false,
   tutorial: false,
   grid: gridFromStrings([
@@ -72,20 +75,20 @@ export default {
   hazards: [
     // Dogs: one guards the centre bridge's south exit, one prowls the north
     // mud field. Both chase within 4 tiles.
-    { type: 'dog', path: [{ x: 14, y: 13 }, { x: 22, y: 13 }], speed: 2.6 },
-    { type: 'dog', path: [{ x: 16, y: 9 }, { x: 27, y: 9 }], speed: 2.2 },
+    { type: 'dog', path: [{ x: 14, y: 13 }, { x: 22, y: 13 }], speed: T.DOG_BRIDGE_SPEED },
+    { type: 'dog', path: [{ x: 16, y: 9 }, { x: 27, y: 9 }], speed: T.DOG_MUD_SPEED },
     // Carts on both main roads.
-    { type: 'cart', lane: [{ x: 2, y: 8 }, { x: 27, y: 8 }], speed: 6 },
-    { type: 'cart', lane: [{ x: 2, y: 17 }, { x: 27, y: 17 }], speed: 5.5, offset: 10 },
+    { type: 'cart', lane: [{ x: 2, y: 8 }, { x: 27, y: 8 }], speed: T.CART_NORTH_SPEED },
+    { type: 'cart', lane: [{ x: 2, y: 17 }, { x: 27, y: 17 }], speed: T.CART_SOUTH_SPEED, offset: 10 },
     // The centre bridge opens and closes every 8 s; the west bridge never closes.
     { type: 'roadblock', tile: { x: 15, y: 11 }, startOpen: true },
   ],
-  intro: [
-    'A storm hit the village: <b>10 letters</b>, <b>7 houses</b>, <b>150 seconds</b> and <b>3 lives</b>. Your satchel holds 3.',
+  get intro() { return [
+    `A storm hit the village: <b>10 letters</b>, <b>7 houses</b>, <b>${T.TIME_LIMIT} seconds</b> and <b>${T.LIVES} lives</b>. Your satchel holds 3.`,
     'Hedges line the <b>main roads</b>, and <b>carts</b> race along them. The fast way east or west is the dangerous way.',
     'The <b>centre bridge</b> is the short way south, but a barricade closes it every 8 s and a <b>dog</b> guards its exit. The <b>west bridge</b> is safe but longer.',
     '<b>Mud fields</b> look like shortcuts, but each mud tile costs <b>2 steps</b> and slows you down.',
     'A hit from a dog or cart costs a <b>life</b>, knocks you back, and makes you <b>drop a random letter</b> (it returns to the Post Office). Lose no lives for a <b>+200 Safe Delivery</b> bonus. Par is <b>hidden</b> until the end.',
     `Hold <kbd>Shift</kbd> to plan, but the clock keeps running.`,
-  ],
+  ]; },
 };

@@ -13,15 +13,12 @@
 // Same split as the HUD: Tutorial.view() returns display data; drawTutorialBox()
 // only draws it.
 
-import { CANVAS_W, CANVAS_H } from './config.js';
+import { CANVAS_W, CANVAS_H, TUTORIAL } from './config.js';
 import { roundRect, circle } from './renderer.js';
 
-const MOVE_TILES = 5;
-const DONE_FLASH = 1.0;       // seconds the ✓ shows before the next step
-const RESULT_FLASH = 4.0;     // step 4 keeps its efficiency result up longer
 
 const STEPS = [
-  { id: 'move', title: 'Move with WASD / Arrows', text: `Walk ${MOVE_TILES} tiles to warm up.`, pausesTimer: true },
+  { id: 'move', title: 'Move with WASD / Arrows', text: `Walk ${TUTORIAL.MOVE_TILES} tiles to warm up.`, pausesTimer: true },
   { id: 'pickup', title: 'Press E at the Post Office door to pick up letters', text: 'Stand on the red doormat and press E. You get one letter for now.', pausesTimer: true, pickupLimit: 1 },
   { id: 'deliver', title: 'Deliver to the glowing house: press E at its door', text: 'Follow the coloured ring and the bobbing envelope.', pausesTimer: true, pickupLimit: 1 },
   { id: 'trip', title: 'Carry 3 letters: plan the shortest order!', text: 'Go back, press E for 3 letters, deliver them all, then return to the Post Office. Hold Shift to plan.' },
@@ -58,7 +55,7 @@ export class Tutorial {
 
   /** Returns true on the tile that finishes the warm-up (step 1). */
   onTileEntered() {
-    if (this.is('move') && ++this.tiles >= MOVE_TILES) {
+    if (this.is('move') && ++this.tiles >= TUTORIAL.MOVE_TILES) {
       this.complete();
       return true;
     }
@@ -78,7 +75,7 @@ export class Tutorial {
   onTripEnd(trip) {
     if (!this.is('trip') || !this.tripPickedUp) return;
     this.result = trip;
-    this.complete(RESULT_FLASH);
+    this.complete(TUTORIAL.RESULT_FLASH);
   }
 
   update(dt) {
@@ -91,7 +88,7 @@ export class Tutorial {
   }
 
   is(id) { return this.step.id === id && !this.completing; }
-  complete(seconds = DONE_FLASH) { this.flash = seconds; }
+  complete(seconds = TUTORIAL.DONE_FLASH) { this.flash = seconds; }
 
   // -------------------------------------------------------------- view
 
@@ -99,7 +96,7 @@ export class Tutorial {
   view(session) {
     const step = this.step;
     let progress = '';
-    if (step.id === 'move') progress = `${Math.min(this.tiles, MOVE_TILES)}/${MOVE_TILES} tiles`;
+    if (step.id === 'move') progress = `${Math.min(this.tiles, TUTORIAL.MOVE_TILES)}/${TUTORIAL.MOVE_TILES} tiles`;
     if (step.id === 'free') progress = `${session.mail.deliveredCount}/${session.mail.letters.length} delivered`;
 
     let text = step.text;
