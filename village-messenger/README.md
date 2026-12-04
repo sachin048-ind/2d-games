@@ -20,6 +20,7 @@ python -m http.server 8000      # then open http://localhost:8000
 | E / Space | At the Post Office door: pick up letters from the queue. At a house door: deliver (wrong door = +3 s) |
 | Enter | Confirm (menus) |
 | Esc | Back / pause |
+| Shift (hold) | Planning view: dims the map, numbers target houses, shows straight-line distances. The timer keeps running |
 | P / Esc | Pause |
 | R | Restart level |
 | M | Mute |
@@ -38,6 +39,7 @@ python -m http.server 8000      # then open http://localhost:8000
 - **Trips**: a trip runs from a pickup until the satchel is empty on the last trip, or until you are back at the Post Office (walking back is part of a multi-trip route). Trip efficiency = best route for the letters you delivered (`bestRouteLength`) ÷ your steps: ≥ 95% → **PERFECT ROUTE +150**, ≥ 80% → **GOOD ROUTE +75**. The HUD shows the running average ("Avg route").
 - **HUD**: a semi-transparent bar drawn on the canvas shows level, score, timer (mm:ss; red and pulsing under 15 s), lives, satchel envelopes, deliveries, average route efficiency and steps (/ Par on L1). `buildHudView()` turns game state into display values; `drawTopBar()` only draws them.
 - **Popups**: rising, fading texts for score gains (+100, +150), PERFECT / GOOD ROUTE, "−3s Wrong House" and bite penalties.
+- **Planning helpers** (information, not answers): a bobbing envelope in the letter's colour floats above every door you carry mail for; hold Shift for the planning view; Level 1 draws the optimal path for the **first trip** faintly as a teaching aid (it disappears once that trip ends).
 - Grades: S = 100%, A ≥ 90%, B ≥ 80%, C ≥ 65%, else D. The results screen overlays your route on the optimal one.
 
 ## Project structure
@@ -56,6 +58,7 @@ js/pathfinding.js     Dijkstra + optimal multi-trip route solver (Par)
 js/hud.js             DOM HUD, overlays, Post Office panel, Restart button wiring
 js/hazards.js         patrolling dogs
 js/trips.js           per-trip route efficiency + PERFECT/GOOD bonuses
+js/planning.js        target envelopes, Shift planning view, L1 first-trip guide
 js/levels/level1.js   "Morning Round" data (tutorial)
 js/levels/level2.js   "Storm Season" data (hard)
 js/audio.js           synthesized WebAudio effects
