@@ -62,6 +62,7 @@ function createStates(g) {
   return {
     // ------------------------------------------------------------- MENU
     [STATE.MENU]: {
+      fade: () => ({ duration: 0.5 }),
       enter() {
         g.session = g.createSession(0); // backdrop behind the title card
         g.fx.reset();
@@ -81,6 +82,7 @@ function createStates(g) {
     // Briefing before each level: full how-to-play on Level 1, hazard
     // rundown on Level 2. A fresh session is built here.
     [STATE.TUTORIAL]: {
+      fade: () => ({ duration: 0.45 }),          // a new level is loading
       enter({ levelIndex = 0 } = {}) {
         g.resetLevelState(levelIndex);
         g.hud.showIntro(g.session.level, g.session.optimal.cost);
@@ -96,6 +98,8 @@ function createStates(g) {
 
     // ---------------------------------------------------------- PLAYING
     [STATE.PLAYING]: {
+      // Soft fade when play begins after the briefing; none when unpausing.
+      fade: (prev) => (prev === STATE.TUTORIAL ? { duration: 0.3, from: 0.6 } : null),
       enter() {
         if (g.session.level.tutorial) g.hint('start', `Press E to pick up letters (your satchel holds ${g.session.mail.capacity}).`);
       },
@@ -133,6 +137,7 @@ function createStates(g) {
 
     // --------------------------------------------------- LEVEL_COMPLETE
     [STATE.LEVEL_COMPLETE]: {
+      fade: () => ({ duration: 0.6, from: 0.7, color: '#fff6d5' }), // warm flash
       enter() {
         const s = g.session;
         const r = evaluateRun({
@@ -173,6 +178,7 @@ function createStates(g) {
     // -------------------------------------------------------- GAME_OVER
     // Reached when a timed level's clock runs out or the last life is lost.
     [STATE.GAME_OVER]: {
+      fade: () => ({ duration: 0.8, from: 0.85, color: '#3a0a06' }),   // dark red
       enter({ reason = 'time' } = {}) {
         sfx.fail();
         // Completed levels of this run + what was earned on the failed level.
@@ -192,6 +198,7 @@ function createStates(g) {
 
     // ---------------------------------------------------------- VICTORY
     [STATE.VICTORY]: {
+      fade: () => ({ duration: 0.7, from: 0.8, color: '#fff6d5' }),
       enter() {
         const results = LEVELS.map((_, i) => g.run.results[i] ?? null);
         const total = g.runTotal();
@@ -272,10 +279,14 @@ export class Game {
   }
 
   changeState(name, params = {}) {
+    const prev = this.stateName;
     this.state?.exit();
     this.stateName = name;
     this.state = this.states[name];
     this.state.enter(params);
+    // Fade transition, if the new state asks for one coming from `prev`.
+    const fade = this.state.fade?.(prev);
+    if (fade) this.fx.fadeIn(fade.duration, fade);
   }
 
   is(name) { return this.stateName === name; }
@@ -305,6 +316,7 @@ export class Game {
     // HUD top bar: a pure view of the current session (see hud.js).
     if (this.session) drawTopBar(ctx, buildHudView(this.session, this.clock));
     if (this.debugPath) this.renderPathDebug(ctx);
+    this.fx.drawFade(ctx);           // state transition fade, over everything
     if (this.debug) this.renderDebug(ctx);
   }
 
@@ -503,7 +515,7 @@ export class Game {
       const left = limit - s.elapsed;
       if (left <= 0) { this.changeState(STATE.GAME_OVER); return; }
       // Tick once per second during the final warning window.
-      if (left <= TIMERS.WARNING && Math.ceil(left) !== Math.ceil(left + dt)) sfx.tick();
+      if (left <= TIMERS.WARNING && Math.ceil(left) !== Math.ceil(left + dt)) sfx.warning();
     }
 
     // Number keys pick letters at the counter; interact (E / Space) fills
@@ -533,7 +545,10 @@ export class Game {
     // Hazards
     // Hazards: every one moves/ticks, then damaging ones are AABB-tested.
     const env = { player: p, map: s.map, onMapChanged: () => this.onMapChanged() };
-    for (const h of s.hazards) h.update(dt, env);
+    for (const h of s.hazards) {
+      h.update(dt, env);
+      if (h.alerted) { sfx.bark(); h.alerted = false; } // a dog just started chasing
+    }
     if (p.invuln <= 0) {
       const hit = s.hazards.find((h) => h.damaging && h.hits(p));
       if (hit) this.hurt(hit);
@@ -624,7 +639,7 @@ export class Game {
     if (s.lives !== null) {
       s.lives--;
       if (s.lives <= 0) {
-        sfx.bite();
+        sfx.hit();
         this.changeState(STATE.GAME_OVER, { reason: 'lives', by: hazard.kind });
         return;
       }
@@ -642,7 +657,7 @@ export class Game {
     this.fx.burst(p.tx, p.ty, '#ffffff');
     this.fx.shakeScreen(0.3);
     this.fx.floatText(p.tx, p.ty, '−1 life', COLORS.penalty);
-    sfx.bite();
+    sfx.hit();
     const what = hazard.kind === 'cart' ? 'Hit by a cart!' : 'Woof! Bitten!';
     const lostText = dropped
       ? ` You dropped the letter for No.${dropped.targetHouseId}: it went back to the Post Office.`

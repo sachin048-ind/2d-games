@@ -132,6 +132,7 @@ export class Dog extends Hazard {
     this.chaseSpeed = (chaseSpeed ?? speed * 1.35) * TILE;
     this.s = (offset * TILE) % (2 * this.rail.length || 1);
     this.mode = 'patrol';       // 'patrol' | 'chase' | 'return'
+    this.alerted = false;       // one-frame event: just started chasing (game plays a bark)
     this.returnPath = [];       // tile centres back to the patrol route
     this.vx = 1; this.vy = 0;   // facing (for drawing)
     this.anim = 0;
@@ -152,7 +153,10 @@ export class Dog extends Hazard {
     const dist = this.distanceTo(player);
     const playerSafe = player.invuln > 0;  // just hit: leave them alone
 
-    if (this.mode === 'patrol' && dist < HAZARDS.DOG_CHASE_RADIUS && !playerSafe) this.mode = 'chase';
+    if (this.mode === 'patrol' && dist < HAZARDS.DOG_CHASE_RADIUS && !playerSafe) {
+      this.mode = 'chase';
+      this.alerted = true;
+    }
     if (this.mode === 'chase' && (dist > HAZARDS.DOG_GIVE_UP_RADIUS || playerSafe)) this.startReturn(map);
     if (this.mode === 'return' && dist < HAZARDS.DOG_CHASE_RADIUS && !playerSafe) this.mode = 'chase';
 

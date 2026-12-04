@@ -299,3 +299,12 @@ canvas {
 .star-note { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
 
 .card.results .press-start, .card.small .press-start, .card.victory .press-start { margin-top: 12px; }
+
+/* State transitions: overlay cards fade and rise in (canvas fades are in effects.js). */
+.overlay:not([hidden]) { animation: overlay-in 0.3s ease-out both; }
+.overlay:not([hidden]) .card { animation: card-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .overlay:not([hidden]), .overlay:not([hidden]) .card, .star.on, .press-start { animation: none; }
+}

@@ -5,6 +5,7 @@
 
 import { CANVAS_W, CANVAS_H, COLORS } from './config.js';
 import { Game } from './game.js';
+import { initAudioUnlock } from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -22,6 +23,9 @@ function drawPlaceholder() {
   ctx.fillText('Loading…', CANVAS_W / 2, CANVAS_H / 2 + 32);
 }
 drawPlaceholder();
+
+// Sound starts only after the player's first key press / click (autoplay rules).
+initAudioUnlock();
 
 const game = new Game(canvas);
 game.start();

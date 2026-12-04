@@ -1,5 +1,5 @@
-// effects.js — short-lived visual feedback: toast messages, particle bursts
-// and screen shake. Owned by the Game; purely cosmetic (no gameplay state).
+// effects.js — short-lived visual feedback: toast messages, particle bursts,
+// screen shake, floating texts, the big trip popup and state fade transitions. Owned by the Game; purely cosmetic (no gameplay state).
 
 import { TILE, TIMERS } from './config.js';
 import { drawToast, drawParticles, drawBanner } from './renderer.js';
@@ -12,6 +12,7 @@ export class Effects {
     this.particles = [];
     this.floaters = [];     // rising "+100" texts: { x, y, text, color, life }
     this.banner = null;     // trip-result popup: { title, subtitle, color, life }
+    this.fade = null;       // state transition: { t, duration, from, color }
     this.shake = 0;         // seconds of shake remaining
   }
 
@@ -42,7 +43,16 @@ export class Effects {
     this.banner = { title, subtitle, color, life: seconds, maxLife: seconds };
   }
 
+  /**
+   * Fade-in after a state change: a full-screen colour that starts at
+   * opacity `from` and clears over `duration` seconds.
+   */
+  fadeIn(duration = 0.45, { from = 1, color = '#000000' } = {}) {
+    this.fade = { t: 0, duration, from, color };
+  }
+
   update(dt) {
+    if (this.fade && (this.fade.t += dt) >= this.fade.duration) this.fade = null;
     if (this.banner && (this.banner.life -= dt) <= 0) this.banner = null;
     for (const f of this.floaters) { f.life -= dt; f.y -= 34 * dt; }
     this.floaters = this.floaters.filter((f) => f.life > 0);
@@ -79,6 +89,17 @@ export class Effects {
       ctx.fillText(f.text, f.x, f.y);
       ctx.restore();
     }
+  }
+
+  /** Drawn last, over the world and the HUD. */
+  drawFade(ctx) {
+    if (!this.fade) return;
+    const k = 1 - this.fade.t / this.fade.duration;
+    ctx.save();
+    ctx.globalAlpha = this.fade.from * k * k;   // ease-out
+    ctx.fillStyle = this.fade.color;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
   }
 
   drawScreen(ctx) {
