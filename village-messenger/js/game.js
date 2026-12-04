@@ -26,7 +26,7 @@ import { Dog } from './hazards.js';
 import { LetterManager } from './letters.js';
 import { TripTracker } from './trips.js';
 import { Input } from './input.js';
-import { Hud } from './hud.js';
+import { Hud, buildHudView, drawTopBar, TOP_BAR_H } from './hud.js';
 import { Effects } from './effects.js';
 import { evaluateRun } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
@@ -150,11 +150,11 @@ function createStates(g) {
     },
 
     // -------------------------------------------------------- GAME_OVER
-    // Reached when a timed level's clock runs out.
+    // Reached when a timed level's clock runs out or the last life is lost.
     [STATE.GAME_OVER]: {
-      enter() {
+      enter({ reason = 'time' } = {}) {
         sfx.fail();
-        g.hud.showTimeUp(g.session.level, g.session.mail);
+        g.hud.showGameOver(g.session.level, g.session.mail, reason);
       },
       update() {
         const I = g.input;
@@ -259,7 +259,7 @@ export class Game {
     if (I.wasPressed('restart')) this.restart();
     else this.state.update(dt);
 
-    if (this.session) this.hud.updateHUD(this.session, isMuted());
+    this.hud.updateControls(isMuted());
     I.endFrame();
   }
 
@@ -267,6 +267,8 @@ export class Game {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     this.state.render(ctx);
+    // HUD top bar: a pure view of the current session (see hud.js).
+    if (this.session) drawTopBar(ctx, buildHudView(this.session, this.clock));
     if (this.debugPath) this.renderPathDebug(ctx);
     if (this.debug) this.renderDebug(ctx);
   }
@@ -293,6 +295,7 @@ export class Game {
       dogs: level.dogs.map((d) => new Dog(d)),
       steps: 0,
       bites: 0,
+      lives: level.lives ?? null, // hearts (Level 2); null = no lives system
       elapsed: 0,
       wrongDoors: 0,
       score: 0,                   // live score: deliveries + trip route bonuses
@@ -332,6 +335,7 @@ export class Game {
     s.mail.onWrongDoor((house) => {
       s.wrongDoors++;
       s.elapsed += TIMERS.WRONG_DOOR_PENALTY;
+      this.fx.floatText(house.door.x, house.door.y, `−${TIMERS.WRONG_DOOR_PENALTY}s Wrong House`, COLORS.penalty);
       sfx.wrong();
       this.fx.shakeScreen(0.15);
       this.fx.say(`Wrong door! No letter for No.${house.id} ${house.name}: −${TIMERS.WRONG_DOOR_PENALTY}s`);
@@ -482,7 +486,16 @@ export class Game {
     const s = this.session, p = s.player;
     s.bites++;
     s.steps += BITE_PENALTY_STEPS;
+    this.fx.floatText(p.tx, p.ty, `+${BITE_PENALTY_STEPS} steps`, COLORS.penalty);
     if (s.trips.active) this.finishTrip('bitten'); // penalty steps count against this trip
+    if (s.lives !== null) {
+      s.lives--;
+      if (s.lives <= 0) {
+        sfx.bite();
+        this.changeState(STATE.GAME_OVER, { reason: 'lives' });
+        return;
+      }
+    }
     const lost = s.mail.returnAll();
     this.fx.burst(p.tx, p.ty, '#ffffff');
     const office = s.map.office.door;
@@ -500,6 +513,7 @@ export class Game {
     const trip = s.trips.end(s.steps, reason);
     if (!trip) return;
     s.score += trip.bonus;
+    if (trip.bonus) this.fx.floatText(s.player.tx, s.player.ty, `+${trip.bonus}`, COLORS.perfect);
 
     const pct = Math.round(trip.efficiency * 100);
     const avg = Math.round(s.trips.averageEfficiency * 100);
@@ -640,9 +654,9 @@ export class Game {
     ctx.textBaseline = 'top';
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    ctx.fillRect(6, 6, w, lines.length * 16 + 8);
+    ctx.fillRect(6, TOP_BAR_H + 6, w, lines.length * 16 + 8);
     ctx.fillStyle = this.fps >= 55 ? '#7CFC8A' : this.fps >= 30 ? '#ffd54a' : '#ff6b5a';
-    lines.forEach((l, i) => ctx.fillText(l, 14, 10 + i * 16));
+    lines.forEach((l, i) => ctx.fillText(l, 14, TOP_BAR_H + 10 + i * 16));
     ctx.restore();
   }
 }

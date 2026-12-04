@@ -1,11 +1,26 @@
-// hud.js — DOM layer: HUD bar, overlay screens, the Post Office mail panel and the
-// Restart button. The game calls these; clicks come back through onAction(action, data).
+// hud.js — everything the player reads:
+//   - the canvas TOP BAR (level, score, timer, lives, satchel, deliveries,
+//     route efficiency, steps), drawn every frame
+//   - DOM overlay screens, the Post Office mail panel and the mute button
+//
+// Separation of concerns for the top bar:
+//   buildHudView(session, clock)  reads game state and computes every value
+//                                 to display (text, colours, danger, pulse)
+//   drawTopBar(ctx, view)         draws that snapshot; no game logic at all
+//
+// Floating popup texts (+100, PERFECT ROUTE, -3s Wrong House) live in
+// effects.js; the game spawns them from events.
 
-import { TIMERS } from './config.js';
+import { CANVAS_W, TIMERS } from './config.js';
+import { roundRect, circle } from './renderer.js';
 
-const fmtTime = (s) => {
-  const t = Math.max(0, Math.ceil(s));
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+export const TOP_BAR_H = 32;   // covers the tree border row exactly
+
+const pad2 = (n) => String(n).padStart(2, '0');
+/** Seconds -> "mm:ss" (rounded up, so 0:00 only when time is really out). */
+const mmss = (sec) => {
+  const t = Math.max(0, Math.ceil(sec));
+  return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
 };
 const pct = (e) => `${Math.round(e * 100)}%`;
 
@@ -13,25 +28,168 @@ const pct = (e) => `${Math.round(e * 100)}%`;
 const envelopeHTML = (letter, house) =>
   `<span class="envelope${letter.priority ? ' urgent' : ''}" style="--c:${letter.color}" title="No.${house.id} ${house.name}${letter.priority ? ' (urgent)' : ''}">${house.id}</span>`;
 
+// ====================================================================
+// Top bar: view model (state -> display values)
+// ====================================================================
+
+/**
+ * Snapshot of everything the top bar shows. All decisions (formatting,
+ * danger state, pulse phase, slot colours) happen here, not in drawing.
+ */
+export function buildHudView(s, clock) {
+  const { level, mail, map } = s;
+  const timed = level.timeLimit > 0;
+  const seconds = timed ? level.timeLimit - s.elapsed : s.elapsed;
+  const danger = timed && seconds <= TIMERS.DANGER;
+  const avg = s.trips.averageEfficiency;
+
+  return {
+    level: `L${level.id} · ${level.name}`,
+    score: String(s.score),
+    timer: {
+      label: timed ? 'TIME LEFT' : 'TIME',
+      text: mmss(seconds),
+      danger,
+      pulse: danger ? (Math.sin(clock * 9) + 1) / 2 : 0,   // 0..1
+    },
+    lives: level.lives ? { current: s.lives, max: level.lives } : null,
+    satchel: Array.from({ length: mail.capacity }, (_, i) => {
+      const letter = mail.carried[i];
+      if (!letter) return null;
+      return { color: letter.color, number: map.house(letter.targetHouseId).id, urgent: letter.priority };
+    }),
+    deliveries: `${mail.deliveredCount}/${mail.letters.length}`,
+    route: avg === null ? '—' : pct(avg),
+    steps: level.showPar ? `${s.steps} / ${s.optimal.cost}` : String(s.steps),
+    stepsLabel: level.showPar ? 'STEPS / PAR' : 'STEPS',
+  };
+}
+
+// ====================================================================
+// Top bar: drawing (view -> pixels)
+// ====================================================================
+
+const BAR = {
+  bg: 'rgba(18, 14, 10, 0.62)',
+  line: 'rgba(255, 240, 210, 0.18)',
+  label: 'rgba(243, 233, 214, 0.62)',
+  value: '#fff6e0',
+  danger: '#ff5a4a',
+  heart: '#e8413a',
+  heartEmpty: 'rgba(255, 255, 255, 0.22)',
+};
+
+// Column x positions (left edges) across the 960px bar.
+const COL = { level: 12, score: 236, time: 330, lives: 430, satchel: 522, deliveries: 640, route: 730, steps: 822 };
+
+function label(ctx, text, x) {
+  ctx.font = '700 9px system-ui, sans-serif';
+  ctx.fillStyle = BAR.label;
+  ctx.fillText(text, x, 9);
+}
+
+function value(ctx, text, x, color = BAR.value, y = 22) {
+  ctx.font = '700 14px system-ui, sans-serif';
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+function heart(ctx, x, y, filled) {
+  ctx.fillStyle = filled ? BAR.heart : BAR.heartEmpty;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 3);
+  ctx.bezierCurveTo(x, y - 1, x - 6, y - 1, x - 6, y + 3);
+  ctx.bezierCurveTo(x - 6, y + 6, x - 2, y + 8, x, y + 10);
+  ctx.bezierCurveTo(x + 2, y + 8, x + 6, y + 6, x + 6, y + 3);
+  ctx.bezierCurveTo(x + 6, y - 1, x, y - 1, x, y + 3);
+  ctx.fill();
+}
+
+function envelope(ctx, x, y, slot) {
+  const w = 24, h = 16;
+  if (!slot) {
+    ctx.setLineDash([3, 2]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    return;
+  }
+  ctx.fillStyle = slot.color;
+  roundRect(ctx, x, y, w, h, 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';           // flap
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + w / 2, y + h / 2); ctx.lineTo(x + w - 1, y + 1); ctx.stroke();
+  ctx.font = '800 9px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText(String(slot.number), x + w / 2, y + h - 3);
+  ctx.textAlign = 'left';
+  if (slot.urgent) circle(ctx, x + w - 3, y + h - 3, 2.5, '#ff2a1f');
+}
+
+/** Draws the semi-transparent top bar from a buildHudView() snapshot. */
+export function drawTopBar(ctx, view) {
+  ctx.save();
+  ctx.fillStyle = BAR.bg;
+  ctx.fillRect(0, 0, CANVAS_W, TOP_BAR_H);
+  ctx.fillStyle = BAR.line;
+  ctx.fillRect(0, TOP_BAR_H - 1, CANVAS_W, 1);
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+
+  // Level name (single line, vertically centred)
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillStyle = BAR.value;
+  ctx.fillText(view.level, COL.level, 21);
+
+  label(ctx, 'SCORE', COL.score);
+  value(ctx, view.score, COL.score);
+
+  // Timer: red, scaling and glowing with the pulse in the danger window.
+  label(ctx, view.timer.label, COL.time);
+  if (view.timer.danger) {
+    const scale = 1 + view.timer.pulse * 0.12;
+    ctx.save();
+    ctx.translate(COL.time, 22);
+    ctx.scale(scale, scale);
+    ctx.shadowColor = BAR.danger;
+    ctx.shadowBlur = 4 + view.timer.pulse * 8;
+    value(ctx, view.timer.text, 0, BAR.danger, 0);
+    ctx.restore();
+  } else {
+    value(ctx, view.timer.text, COL.time);
+  }
+
+  if (view.lives) {
+    label(ctx, 'LIVES', COL.lives);
+    for (let i = 0; i < view.lives.max; i++) heart(ctx, COL.lives + 6 + i * 16, 14, i < view.lives.current);
+  }
+
+  label(ctx, 'SATCHEL', COL.satchel);
+  view.satchel.forEach((slot, i) => envelope(ctx, COL.satchel + i * 28, 12, slot));
+
+  label(ctx, 'DELIVERED', COL.deliveries);
+  value(ctx, view.deliveries, COL.deliveries);
+
+  label(ctx, 'ROUTE', COL.route);
+  value(ctx, view.route, COL.route);
+
+  label(ctx, view.stepsLabel, COL.steps);
+  value(ctx, view.steps, COL.steps);
+
+  ctx.restore();
+}
+
 export class Hud {
   constructor(levels, onAction) {
     this.levels = levels;
     this.overlay = document.getElementById('overlay');
     this.panel = document.getElementById('mail-panel');
-    this.hud = {
-      level: document.getElementById('hud-level'),
-      steps: document.getElementById('hud-steps'),
-      par: document.getElementById('hud-par'),
-      bag: document.getElementById('hud-bag'),
-      delivered: document.getElementById('hud-delivered'),
-      time: document.getElementById('hud-time'),
-      timeLabel: document.getElementById('hud-time-label'),
-      bites: document.getElementById('hud-bites'),
-      score: document.getElementById('hud-score'),
-      route: document.getElementById('hud-route'),
-      mute: document.getElementById('hud-mute'),
-    };
-    this.cache = {};
+    this.muteBtn = document.getElementById('mute-btn');
+    this.mutedShown = null;
     this.panelKey = null;
 
     const dispatch = (e) => {
@@ -43,47 +201,16 @@ export class Hud {
     };
     this.overlay.addEventListener('click', dispatch);
     this.panel.addEventListener('click', dispatch);
-    this.hud.mute.addEventListener('click', dispatch);
+    this.muteBtn.addEventListener('click', dispatch);
     // The Restart button below the canvas is bound by the Input manager
     // (it fires the "restart" action), not here.
   }
 
-  /** Writes text only when it changed (cheap to call every frame). */
-  set(key, el, value, html = false) {
-    if (this.cache[key] === value) return;
-    this.cache[key] = value;
-    if (html) el.innerHTML = value; else el.textContent = value;
-  }
-
-  updateHUD(s, muted) {
-    if (!s) return;
-    const { level, mail, map } = s;
-    this.set('level', this.hud.level, `${level.id} · ${level.name}`);
-    this.set('steps', this.hud.steps, String(s.steps));
-    this.set('par', this.hud.par, level.showPar ? String(s.optimal.cost) : '???');
-    // Satchel: one coloured envelope per carried letter, dashed slots for free space.
-    const chips = Array.from({ length: mail.capacity }, (_, i) => {
-      const l = mail.carried[i];
-      if (!l) return '<span class="envelope empty"></span>';
-      return envelopeHTML(l, map.house(l.targetHouseId));
-    }).join('');
-    this.set('bag', this.hud.bag, chips, true);
-    this.set('delivered', this.hud.delivered, `${mail.deliveredCount}/${mail.letters.length}`);
-    if (level.timeLimit) {
-      const left = level.timeLimit - s.elapsed;
-      this.set('timeLabel', this.hud.timeLabel, 'Time left');
-      this.set('time', this.hud.time, fmtTime(left));
-      this.hud.time.classList.toggle('danger', left <= TIMERS.DANGER);
-    } else {
-      this.set('timeLabel', this.hud.timeLabel, 'Time');
-      this.set('time', this.hud.time, fmtTime(s.elapsed));
-      this.hud.time.classList.remove('danger');
-    }
-    this.set('bites', this.hud.bites, String(s.bites));
-    this.set('score', this.hud.score, String(s.score));
-    const avg = s.trips.averageEfficiency;
-    this.set('route', this.hud.route, avg === null ? '—' : pct(avg));
-    this.set('mute', this.hud.mute, muted ? '🔇' : '🔊');
+  /** Mute button label, from game state. */
+  updateControls(muted) {
+    if (this.mutedShown === muted) return;
+    this.mutedShown = muted;
+    this.muteBtn.textContent = muted ? '🔇 Sound off' : '🔊 Sound on';
   }
 
   // ------------------------------------------------------------- mail panel
@@ -184,7 +311,7 @@ export class Hud {
           <tr><th>Your steps</th><td>${r.steps}</td></tr>
           <tr><th>Par (shortest)</th><td>${r.par}</td></tr>
           <tr><th>Efficiency</th><td>${pct(r.efficiency)}</td></tr>
-          <tr><th>Time</th><td>${fmtTime(r.elapsed)}</td></tr>
+          <tr><th>Time</th><td>${mmss(r.elapsed)}</td></tr>
           <tr><th>Dog bites</th><td>${r.bites}</td></tr>
           ${r.tripCount ? `<tr><th>Avg trip efficiency</th><td>${pct(r.tripEfficiency)} (${r.tripCount} trip${r.tripCount > 1 ? 's' : ''})</td></tr>` : ''}
           <tr class="sub"><th>Deliveries</th><td>+${r.deliveryScore}</td></tr>
@@ -202,12 +329,15 @@ export class Hud {
       </div>`, 'side');
   }
 
-  showTimeUp(level, mail) {
+  /** Game over: reason 'time' (clock ran out) or 'lives' (no hearts left). */
+  showGameOver(level, mail, reason = 'time') {
+    const title = reason === 'lives' ? 'Out of lives!' : "Time's up!";
+    const why = reason === 'lives' ? 'The dogs got the better of you.' : 'The village is still waiting…';
     this.show(`
       <div class="card small">
         <p class="eyebrow">Level ${level.id}</p>
-        <h2>Time's up!</h2>
-        <p>You delivered ${mail.deliveredCount} of ${mail.letters.length} letters. The village is still waiting…</p>
+        <h2>${title}</h2>
+        <p>You delivered ${mail.deliveredCount} of ${mail.letters.length} letters. ${why}</p>
         <div class="actions vertical">
           <button class="primary" data-action="restart">Try again <kbd>Enter</kbd></button>
           <button data-action="title">Quit to title <kbd>Esc</kbd></button>

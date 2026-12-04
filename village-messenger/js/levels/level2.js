@@ -14,6 +14,7 @@ export default {
   tag: 'Hard',
   // capacity: omitted -> SATCHEL_CAPACITY (3)
   timeLimit: TIMERS.LEVEL2_LIMIT,
+  lives: 3,
   showPar: false,
   tutorial: false,
   grid: gridFromStrings([
@@ -65,7 +66,7 @@ export default {
   intro: [
     'A storm flooded the village. Only the two <b>bridges</b> cross the river.',
     '<b>Mud</b> costs <b>2 steps</b> per tile and slows you down.',
-    'Guard <b>dogs</b> patrol the roads. A bite costs <b>+10 steps</b> and every letter in your bag goes back to the Post Office.',
+    'Guard <b>dogs</b> patrol the roads. A bite costs a <b>life</b> (you have <b>3</b>), <b>+10 steps</b>, and sends your letters back to the Post Office.',
     'Your satchel holds <b>3 letters</b> and there are 6 to deliver, so plan your trips (number keys pick specific letters). Par is <b>hidden</b> until the end.',
     'Wrong door? <kbd>E</kbd> at a house with no letter for it costs <b>3 seconds</b>.',
     `You have <b>${TIMERS.LEVEL2_LIMIT} seconds</b>, and the clock runs while you plan.`,

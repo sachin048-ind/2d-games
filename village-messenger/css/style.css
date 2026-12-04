@@ -44,26 +44,8 @@ kbd {
   text-align: center;
 }
 
-/* ------------------------------------------------------------------ HUD */
+/* The in-game HUD is drawn on the canvas (js/hud.js: drawTopBar). */
 
-.hud {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  padding: 8px 14px;
-  background: var(--panel);
-  border-radius: var(--radius);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-.hud-item { display: flex; flex-direction: column; min-width: 56px; }
-.hud-item.wide { flex: 1 1 160px; }
-.hud-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #b3a58c; }
-.hud-item > span:last-child { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#hud-time.danger { color: #ff6b5a; animation: pulse 0.8s infinite alternate; }
-@keyframes pulse { to { opacity: 0.55; } }
-
-.bag { display: flex; gap: 4px; min-height: 24px; align-items: center; }
 /* Envelope: coloured body + a V-shaped flap, house number in the middle. */
 .envelope {
   position: relative;
@@ -128,7 +110,7 @@ canvas {
   pointer-events: none;
 }
 
-.below-canvas { display: flex; justify-content: center; }
+.below-canvas { display: flex; justify-content: center; gap: 10px; }
 .restart-btn {
   padding: 8px 22px;
   border-radius: 10px;
@@ -150,7 +132,7 @@ canvas {
 
 .mail-panel {
   position: absolute;
-  top: 3%; right: 1.5%;
+  top: 7.5%; right: 1.5%;   /* below the canvas top bar */
   width: min(270px, 42%);
   max-height: 90%;
   overflow: auto;
@@ -298,8 +280,6 @@ canvas {
 .sw.yours { border-color: #2878ff; }
 
 @media (max-width: 640px) {
-  .hud { gap: 4px 12px; }
-  .hud-item > span:last-child { font-size: 15px; }
   .card { padding: 16px; }
   .title-card h1 { font-size: 28px; }
 }

@@ -62,6 +62,7 @@ export const COLORS = Object.freeze({
   perfect: '#ffd23f',        // trip popups
   good: '#7ee081',
   meh: '#f3e9d6',
+  penalty: '#ff6b5a',        // -3s Wrong House, bite popups
   optimalRoute: 'rgba(255, 205, 40, 0.95)',
   playerRoute: 'rgba(40, 120, 255, 0.7)',
   liveRoute: 'rgba(60, 220, 255, 0.9)',  // F4 best route for the satchel

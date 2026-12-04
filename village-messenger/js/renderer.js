@@ -400,7 +400,7 @@ export function drawToast(ctx, text, alpha) {
   ctx.globalAlpha = alpha;
   ctx.font = '600 16px system-ui, sans-serif';
   const w = Math.min(CANVAS_W - 40, ctx.measureText(text).width + 36);
-  const x = (CANVAS_W - w) / 2, y = 44;
+  const x = (CANVAS_W - w) / 2, y = 42; // just below the HUD top bar
   ctx.fillStyle = COLORS.toastBg;
   roundRect(ctx, x, y, w, 34, 10);
   ctx.fill();
@@ -410,14 +410,14 @@ export function drawToast(ctx, text, alpha) {
   ctx.restore();
 }
 
-/** Trip-result popup: pops in, holds, fades out, in the upper third of the screen. */
+/** Big popup (e.g. PERFECT ROUTE): pops in, then rises and fades out. */
 export function drawBanner(ctx, b) {
   const age = b.maxLife - b.life;
   const scale = age < 0.15 ? 0.6 + (age / 0.15) * 0.55 : age < 0.3 ? 1.15 - ((age - 0.15) / 0.15) * 0.15 : 1;
   const alpha = Math.min(1, b.life / 0.4);
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.translate(CANVAS_W / 2, 150);
+  ctx.translate(CANVAS_W / 2, 160 - age * 22); // drift upward
   ctx.scale(scale, scale);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
