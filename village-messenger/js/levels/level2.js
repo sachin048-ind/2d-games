@@ -12,7 +12,7 @@ export default {
   id: 2,
   name: 'Storm Season',
   tag: 'Hard',
-  capacity: 2,
+  // capacity: omitted -> SATCHEL_CAPACITY (3)
   timeLimit: TIMERS.LEVEL2_LIMIT,
   showPar: false,
   tutorial: false,
@@ -47,7 +47,15 @@ export default {
     { id: 6, name: 'Weaver', color: '#7f8c8d', door: [9, 8] },
     { id: 7, name: 'Smith', color: '#d4ac0d', door: [20, 8] },
   ],
-  letters: [1, 2, 3, 4, 5, 7],
+  // Letter queue; the urgent letter jumps to the front.
+  letters: [
+    { house: 1 },
+    { house: 2 },
+    { house: 3 },
+    { house: 4, priority: true },
+    { house: 5 },
+    { house: 7 },
+  ],
   dogs: [
     { path: [{ x: 8, y: 13 }, { x: 21, y: 13 }], speed: 3.2 },
     { path: [{ x: 23, y: 5 }, { x: 23, y: 9 }], speed: 2.2 },
@@ -58,7 +66,8 @@ export default {
     'A storm flooded the village. Only the two <b>bridges</b> cross the river.',
     '<b>Mud</b> costs <b>2 steps</b> per tile and slows you down.',
     'Guard <b>dogs</b> patrol the roads. A bite costs <b>+10 steps</b> and every letter in your bag goes back to the Post Office.',
-    'Your bag holds only <b>2 letters</b>, so plan your trips. Par is <b>hidden</b> until the end.',
+    'Your satchel holds <b>3 letters</b> and there are 6 to deliver, so plan your trips (number keys pick specific letters). Par is <b>hidden</b> until the end.',
+    'Wrong door? <kbd>E</kbd> at a house with no letter for it costs <b>3 seconds</b>.',
     `You have <b>${TIMERS.LEVEL2_LIMIT} seconds</b>, and the clock runs while you plan.`,
   ],
 };

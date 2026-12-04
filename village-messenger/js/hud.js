@@ -9,6 +9,10 @@ const fmtTime = (s) => {
 };
 const pct = (e) => `${Math.round(e * 100)}%`;
 
+/** A small CSS envelope in the letter's colour, showing the house number. */
+const envelopeHTML = (letter, house) =>
+  `<span class="envelope${letter.priority ? ' urgent' : ''}" style="--c:${letter.color}" title="No.${house.id} ${house.name}${letter.priority ? ' (urgent)' : ''}">${house.id}</span>`;
+
 export class Hud {
   constructor(levels, onAction) {
     this.levels = levels;
@@ -55,11 +59,11 @@ export class Hud {
     this.set('level', this.hud.level, `${level.id} · ${level.name}`);
     this.set('steps', this.hud.steps, String(s.steps));
     this.set('par', this.hud.par, level.showPar ? String(s.optimal.cost) : '???');
+    // Satchel: one coloured envelope per carried letter, dashed slots for free space.
     const chips = Array.from({ length: mail.capacity }, (_, i) => {
       const l = mail.carried[i];
-      if (!l) return '<span class="chip empty"></span>';
-      const h = map.house(l.houseId);
-      return `<span class="chip" style="--c:${h.color}" title="No.${h.id} ${h.name}">${h.id}</span>`;
+      if (!l) return '<span class="envelope empty"></span>';
+      return envelopeHTML(l, map.house(l.targetHouseId));
     }).join('');
     this.set('bag', this.hud.bag, chips, true);
     this.set('delivered', this.hud.delivered, `${mail.deliveredCount}/${mail.letters.length}`);
@@ -83,19 +87,21 @@ export class Hud {
     const key = mail.letters.map((l) => l.state[0]).join('');
     if (this.panelKey === key && !this.panel.hidden) return;
     this.panelKey = key;
+    // Queue order (urgent first); carried letters stay listed so they can be put back.
     const rows = mail.undelivered.map((l, i) => {
-      const h = map.house(l.houseId);
-      const inBag = l.state === 'bag';
-      return `<button class="letter ${inBag ? 'in-bag' : ''}" data-action="toggle" data-index="${i}">
-        <kbd>${i + 1}</kbd><span class="dot" style="--c:${h.color}">${h.id}</span>
-        <span class="who">No.${h.id} ${h.name}</span><span class="where">${inBag ? 'in bag' : 'shelf'}</span>
+      const h = map.house(l.targetHouseId);
+      const carried = l.state === 'carried';
+      return `<button class="letter ${carried ? 'in-bag' : ''}" data-action="toggle" data-index="${i}">
+        <kbd>${i + 1}</kbd>${envelopeHTML(l, h)}
+        <span class="who">No.${h.id} ${h.name}${l.priority ? ' <em class="urgent">URGENT</em>' : ''}</span>
+        <span class="where">${carried ? 'satchel' : 'queue'}</span>
       </button>`;
     }).join('');
     this.panel.innerHTML = `
       <h3>Post Office</h3>
-      <p class="cap">Bag ${mail.carried.length}/${mail.capacity}</p>
+      <p class="cap">Satchel ${mail.carried.length}/${mail.capacity}</p>
       <div class="letters">${rows || '<p class="none">All letters sent out.</p>'}</div>
-      <p class="hint"><kbd>1</kbd>–<kbd>${Math.max(1, mail.undelivered.length)}</kbd> toggle · <kbd>E</kbd>/<kbd>Space</kbd> fill bag</p>`;
+      <p class="hint"><kbd>E</kbd> take next from queue · <kbd>1</kbd>–<kbd>${Math.max(1, mail.undelivered.length)}</kbd> pick / put back</p>`;
     this.panel.hidden = false;
   }
 

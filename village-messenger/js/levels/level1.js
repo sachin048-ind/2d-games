@@ -18,7 +18,7 @@ export default {
   id: 1,
   name: 'Morning Round',
   tag: 'Tutorial',
-  capacity: 5,
+  // capacity: omitted -> SATCHEL_CAPACITY (3)
   timeLimit: TIMERS.LEVEL1_LIMIT,
   showPar: true,
   tutorial: true,
@@ -51,12 +51,20 @@ export default {
     { id: 4, name: 'Cooper', color: '#e67e22', door: [5, 17] },
     { id: 5, name: 'Thatcher', color: '#16a085', door: [25, 17] },
   ],
-  letters: [1, 2, 3, 4, 5],
+  // Letter queue, picked up front-first with E at the Post Office door.
+  letters: [
+    { house: 3 },
+    { house: 1 },
+    { house: 2 },
+    { house: 5 },
+    { house: 4 },
+  ],
   dogs: [],
   intro: [
     'Welcome, new messenger! You start on the <b>Post Office</b> doorstep.',
-    'Press <kbd>1</kbd>–<kbd>5</kbd> to pick letters (or <kbd>E</kbd>/<kbd>Space</kbd> to take all).',
-    'Step onto the <b>doorstep</b> of the matching house to deliver. Glowing rings mark your targets.',
+    'Press <kbd>E</kbd> at the door to take letters from the queue. Your satchel holds <b>3</b>, so you will need two trips.',
+    'Each letter matches its house colour. Stand on the <b>doorstep</b> with the matching ring and press <kbd>E</kbd> to deliver.',
+    'Pressing <kbd>E</kbd> at the <b>wrong door</b> costs <b>3 seconds</b>.',
     'The river has only <b>one bridge</b>. Roads are faster to walk, but every tile costs one step.',
     'When every letter is delivered, <b>return to the Post Office</b>.',
     'Score = <b>Par ÷ your steps</b>. Par is the shortest possible route, so plan before you walk!',

@@ -1,52 +1,129 @@
-// letters.js — MailBag: tracks every letter's state.
-// Letter state: 'office' (waiting at the Post Office), 'bag', or 'delivered'.
+// letters.js — Letter and LetterManager.
+//
+// Each level defines a queue of letters: [{ house, priority? }, ...].
+// Priority (urgent) letters move to the front of the queue and carry a red
+// stamp. A letter's colour is its target house's roof colour, so envelopes,
+// HUD chips and door markers all match.
+//
+// Letter.state: 'office' (waiting in the queue) | 'carried' | 'delivered'
+//
+// Events (subscribe with onPickup / onDeliver / onWrongDoor):
+//   pickup    (letters[])        letters moved into the satchel
+//   deliver   (letter, house)    a letter handed in at its house
+//   wrongDoor (house)            E pressed at a house with no letter for it
 
-export class MailBag {
-  constructor(houseIds, capacity) {
+import { SATCHEL_CAPACITY } from './config.js';
+
+export class Letter {
+  constructor({ id, targetHouseId, color, priority = false }) {
+    this.id = id;                       // also its position in the level's queue
+    this.targetHouseId = targetHouseId;
+    this.color = color;
+    this.priority = priority;
+    this.state = 'office';
+  }
+}
+
+export class LetterManager {
+  /**
+   * @param queue     level.letters: [{ house, priority? }]
+   * @param map       TileMap (for house colours)
+   * @param capacity  satchel size (defaults to SATCHEL_CAPACITY)
+   */
+  constructor(queue, map, capacity = SATCHEL_CAPACITY) {
     this.capacity = capacity;
-    this.letters = houseIds.map((houseId, id) => ({ id, houseId, state: 'office' }));
+    const letters = queue.map((def, id) => new Letter({
+      id,
+      targetHouseId: def.house,
+      color: map.house(def.house)?.color ?? '#999',
+      priority: !!def.priority,
+    }));
+    // Queue order: urgent letters first, otherwise as listed by the level.
+    this.letters = letters.sort((a, b) => (b.priority - a.priority) || (a.id - b.id));
+    this.listeners = { pickup: [], deliver: [], wrongDoor: [] };
   }
 
-  get carried() { return this.letters.filter((l) => l.state === 'bag'); }
+  // -------------------------------------------------------------- events
+
+  onPickup(fn) { this.listeners.pickup.push(fn); }
+  onDeliver(fn) { this.listeners.deliver.push(fn); }
+  onWrongDoor(fn) { this.listeners.wrongDoor.push(fn); }
+  emit(name, ...args) { for (const fn of this.listeners[name]) fn(...args); }
+
+  // ------------------------------------------------------------- queries
+
+  /** Letters still waiting at the Post Office, in queue order. */
+  get queue() { return this.letters.filter((l) => l.state === 'office'); }
+  get carried() { return this.letters.filter((l) => l.state === 'carried'); }
+  /** Waiting + carried letters, in queue order (the Post Office panel list). */
   get undelivered() { return this.letters.filter((l) => l.state !== 'delivered'); }
   get deliveredCount() { return this.letters.filter((l) => l.state === 'delivered').length; }
   get isFull() { return this.carried.length >= this.capacity; }
   allDelivered() { return this.letters.every((l) => l.state === 'delivered'); }
-  hasWaiting() { return this.letters.some((l) => l.state === 'office'); }
-  carriedHouseIds() { return new Set(this.carried.map((l) => l.houseId)); }
+  hasWaiting() { return this.queue.length > 0; }
+  carriedHouseIds() { return new Set(this.carried.map((l) => l.targetHouseId)); }
 
-  /** Moves a letter between office and bag. Returns 'taken' | 'returned' | 'full' | null. */
+  /** First carried letter for each target house (for colour-matched door markers). */
+  carriedByHouse() {
+    const byHouse = new Map();
+    for (const l of this.carried) if (!byHouse.has(l.targetHouseId)) byHouse.set(l.targetHouseId, l);
+    return byHouse;
+  }
+
+  // ------------------------------------------------------------- actions
+
+  /**
+   * E at the Post Office door: take letters from the front of the queue until
+   * the satchel is full. Returns { taken, reason } where reason is
+   * 'full' | 'empty' | null.
+   */
+  pickUp() {
+    if (this.isFull) return { taken: [], reason: 'full' };
+    if (!this.hasWaiting()) return { taken: [], reason: 'empty' };
+    const taken = [];
+    for (const l of this.queue) {
+      if (this.carried.length >= this.capacity) break;
+      l.state = 'carried';
+      taken.push(l);
+    }
+    this.emit('pickup', taken);
+    return { taken, reason: null };
+  }
+
+  /**
+   * Number keys at the counter: move one letter between queue and satchel.
+   * Returns 'taken' | 'returned' | 'full' | null.
+   */
   toggle(letter) {
     if (!letter || letter.state === 'delivered') return null;
-    if (letter.state === 'bag') { letter.state = 'office'; return 'returned'; }
+    if (letter.state === 'carried') { letter.state = 'office'; return 'returned'; }
     if (this.isFull) return 'full';
-    letter.state = 'bag';
+    letter.state = 'carried';
+    this.emit('pickup', [letter]);
     return 'taken';
   }
 
-  /** Fills the bag in list order. Returns how many were taken. */
-  takeAll() {
-    let taken = 0;
-    for (const l of this.letters) {
-      if (this.isFull) break;
-      if (l.state === 'office') { l.state = 'bag'; taken++; }
+  /**
+   * E at a house door: deliver every carried letter for that house.
+   * Emits deliver per letter, or wrongDoor if none match. Returns delivered letters.
+   */
+  deliverAt(house) {
+    const matching = this.carried.filter((l) => l.targetHouseId === house.id);
+    if (!matching.length) {
+      this.emit('wrongDoor', house);
+      return [];
     }
-    return taken;
+    for (const l of matching) {
+      l.state = 'delivered';
+      this.emit('deliver', l, house);
+    }
+    return matching;
   }
 
-  /** Delivers every carried letter addressed to houseId. Returns count. */
-  deliverTo(houseId) {
-    let n = 0;
-    for (const l of this.letters) {
-      if (l.state === 'bag' && l.houseId === houseId) { l.state = 'delivered'; n++; }
-    }
-    return n;
-  }
-
-  /** Sends every carried letter back to the office (dog bite). Returns count. */
+  /** Dog bite: carried letters go back to the queue (in their original order). */
   returnAll() {
-    let n = 0;
-    for (const l of this.letters) if (l.state === 'bag') { l.state = 'office'; n++; }
-    return n;
+    const carried = this.carried;
+    for (const l of carried) l.state = 'office';
+    return carried.length;
   }
 }

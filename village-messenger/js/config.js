@@ -17,11 +17,15 @@ export const BITE_PENALTY_STEPS = 10;
 export const DOG_HIT_RADIUS = 0.7;       // in tiles, centre-to-centre
 export const DOG_ALERT_RADIUS = 3;       // dogs show "!" when the player is this close
 
+// ----------------------------------------------------------------- letters
+export const SATCHEL_CAPACITY = 3;       // letters carried at once (levels may override)
+
 // ------------------------------------------------------------------ timers (seconds)
 export const TIMERS = Object.freeze({
   LEVEL1_LIMIT: 0,          // 0 = untimed (tutorial)
-  LEVEL2_LIMIT: 80,         // par (146 steps) is ~22s of pure walking
+  LEVEL2_LIMIT: 80,         // par (124 steps) is ~20s of pure walking
   BITE_INVULN: 1.6,         // grace period after a dog bite
+  WRONG_DOOR_PENALTY: 3,    // seconds added for pressing E at the wrong house
   TOAST: 2.6,               // on-screen message duration
   HINT: 4,                  // tutorial hint duration
   WARNING: 10,              // countdown ticks during the last N seconds

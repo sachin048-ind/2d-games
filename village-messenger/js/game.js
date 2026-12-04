@@ -23,7 +23,7 @@ import { TileMap } from './map.js';
 import { computeOptimalRoute } from './pathfinding.js';
 import { Player } from './player.js';
 import { Dog } from './hazards.js';
-import { MailBag } from './letters.js';
+import { LetterManager } from './letters.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Effects } from './effects.js';
@@ -93,7 +93,7 @@ function createStates(g) {
     // ---------------------------------------------------------- PLAYING
     [STATE.PLAYING]: {
       enter() {
-        if (g.session.level.tutorial) g.hint('start', `Pick your letters: press 1–${g.session.mail.letters.length} (or E / Space for all).`);
+        if (g.session.level.tutorial) g.hint('start', `Press E to pick up letters (your satchel holds ${g.session.mail.capacity}).`);
       },
       update(dt) { g.updatePlaying(dt); },
       render(ctx) {
@@ -271,21 +271,52 @@ export class Game {
     const level = LEVELS[index];
     const map = new TileMap(level.grid, level.houses);
     const office = map.office.door;
-    const doors = level.letters.map((id) => map.house(id).door);
-    const optimal = computeOptimalRoute(map, office, office, doors, level.capacity);
+    const mail = new LetterManager(level.letters, map, level.capacity);
+    const doors = level.letters.map((def) => map.house(def.house).door);
+    const optimal = computeOptimalRoute(map, office, office, doors, mail.capacity);
     if (!optimal.reachable) console.warn(`Level ${level.id}: some doorstep is unreachable`);
-    return {
+    const session = {
       index, level, map, optimal,
       staticLayer: getStaticLayer(level.id, map), // built once per level
       player: new Player(office.x, office.y),
-      mail: new MailBag(level.letters, level.capacity),
+      mail,
       dogs: level.dogs.map((d) => new Dog(d)),
       steps: 0,
       bites: 0,
       elapsed: 0,
+      wrongDoors: 0,
       trail: [[{ x: office.x, y: office.y }]],
       hintsShown: new Set(),
     };
+    this.bindLetterEvents(session);
+    return session;
+  }
+
+  /** Feedback and rules driven by LetterManager events. */
+  bindLetterEvents(s) {
+    s.mail.onPickup((letters) => {
+      sfx.pickup();
+      const urgent = letters.filter((l) => l.priority).length;
+      this.fx.say(`Picked up ${letters.length} letter${letters.length > 1 ? 's' : ''}${urgent ? ` (${urgent} urgent!)` : ''}.`);
+      if (s.level.tutorial) this.hint('pickup', 'Follow the coloured rings and press E at each matching door.');
+    });
+
+    s.mail.onDeliver((letter, house) => {
+      sfx.deliver();
+      this.fx.burst(house.door.x, house.door.y, letter.color);
+      const left = s.mail.letters.length - s.mail.deliveredCount;
+      this.fx.say(left
+        ? `Delivered to the ${house.name}s! ${left} letter${left > 1 ? 's' : ''} to go.`
+        : 'All letters delivered! Return to the Post Office.');
+    });
+
+    s.mail.onWrongDoor((house) => {
+      s.wrongDoors++;
+      s.elapsed += TIMERS.WRONG_DOOR_PENALTY;
+      sfx.wrong();
+      this.fx.shakeScreen(0.15);
+      this.fx.say(`Wrong door! No letter for No.${house.id} ${house.name}: −${TIMERS.WRONG_DOOR_PENALTY}s`);
+    });
   }
 
   startLevel(index) {
@@ -380,30 +411,28 @@ export class Game {
   toggleLetter(index) {
     const s = this.session;
     if (!this.is(STATE.PLAYING) || !s.map.isOfficeDoor(s.player.tx, s.player.ty)) return;
-    const letter = s.mail.undelivered[index];
-    const result = s.mail.toggle(letter);
-    if (result === 'taken') sfx.pickup();
-    else if (result === 'returned') sfx.drop();
-    else if (result === 'full') { sfx.wrong(); this.fx.say(`Bag full: you can carry ${s.mail.capacity} letters.`); }
-    if (result === 'taken' || result === 'full') this.tutorialAfterPickup();
+    const result = s.mail.toggle(s.mail.undelivered[index]); // 'taken' emits pickup
+    if (result === 'returned') sfx.drop();
+    else if (result === 'full') this.satchelFull();
   }
 
-  /** E / Space while standing still. */
+  /** E / Space: pick up at the Post Office door, deliver at a house door. */
   interact() {
     const s = this.session, p = s.player;
-    if (s.map.isOfficeDoor(p.tx, p.ty)) this.takeAll();
-    else if (s.map.buildingAtDoor(p.tx, p.ty)) this.tryDeliver({ explicit: true });
+    const building = s.map.buildingAtDoor(p.tx, p.ty);
+    if (!building) return;
+    if (building.isOffice) {
+      const { reason } = s.mail.pickUp();
+      if (reason === 'full') this.satchelFull();
+      else if (reason === 'empty' && !s.mail.allDelivered()) this.fx.say('No letters waiting. Deliver the ones you carry.');
+    } else {
+      s.mail.deliverAt(building); // emits deliver or wrongDoor
+    }
   }
 
-  takeAll() {
-    const s = this.session;
-    const n = s.mail.takeAll();
-    if (n) { sfx.pickup(); this.tutorialAfterPickup(); }
-    else if (s.mail.isFull) { sfx.wrong(); this.fx.say('Bag is already full.'); }
-  }
-
-  tutorialAfterPickup() {
-    if (this.session.level.tutorial) this.hint('pickup', 'Walk to the glowing doorsteps to deliver. Fewer steps = better grade!');
+  satchelFull() {
+    sfx.wrong();
+    this.fx.say(`Satchel full: it holds ${this.session.mail.capacity} letters.`);
   }
 
   /** Called for every tile the player's centre enters. */
@@ -418,31 +447,8 @@ export class Game {
       if (s.mail.allDelivered()) this.changeState(STATE.LEVEL_COMPLETE);
       return;
     }
-    // Delivery is automatic on arrival; interact on a doorstep repeats the check.
-    this.tryDeliver({ tile });
-  }
-
-  /** Delivers carried letters for the house whose doorstep the player is on. */
-  tryDeliver({ explicit = false, tile = null } = {}) {
-    const s = this.session, p = s.player;
-    const at = tile ?? { x: p.tx, y: p.ty };
-    const building = s.map.buildingAtDoor(at.x, at.y);
-    if (!building || building.isOffice) return;
-
-    const n = s.mail.deliverTo(building.id);
-    if (n) {
-      sfx.deliver();
-      this.fx.burst(at.x, at.y, building.color);
-      const left = s.mail.letters.length - s.mail.deliveredCount;
-      this.fx.say(left
-        ? `Delivered to the ${building.name}s! ${left} letter${left > 1 ? 's' : ''} to go.`
-        : 'All letters delivered! Return to the Post Office.');
-    } else if (s.mail.carried.length) {
-      sfx.wrong();
-      this.fx.say(`No.${building.id} ${building.name}: none of your letters are for this house.`);
-    } else if (explicit) {
-      this.fx.say(`No.${building.id} ${building.name}: your bag is empty.`);
-    }
+    // Delivery needs E; nudge the player when they reach a matching door.
+    if (s.mail.carriedHouseIds().has(building.id)) this.hint(`door-${building.id}`, `Press E to deliver to No.${building.id} ${building.name}.`);
   }
 
   bite() {
@@ -486,8 +492,10 @@ export class Game {
     drawWaterShimmer(ctx, s.map, this.clock);
 
     if (markers) {
-      const targets = s.mail.carriedHouseIds();
-      for (const h of s.map.houses) if (targets.has(h.id)) drawDoorMarker(ctx, h.door, this.clock, h.color);
+      // A marker on each house door whose letter is in the satchel, in that letter's colour.
+      for (const [houseId, letter] of s.mail.carriedByHouse()) {
+        drawDoorMarker(ctx, s.map.house(houseId).door, this.clock, letter.color);
+      }
       const needOffice = s.mail.allDelivered() || (s.mail.carried.length === 0 && s.mail.hasWaiting());
       if (needOffice) drawDoorMarker(ctx, s.map.office.door, this.clock, COLORS.officeMarker);
     }

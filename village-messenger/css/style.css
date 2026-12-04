@@ -64,15 +64,35 @@ kbd {
 @keyframes pulse { to { opacity: 0.55; } }
 
 .bag { display: flex; gap: 4px; min-height: 24px; align-items: center; }
-.chip {
-  width: 22px; height: 22px;
-  border-radius: 6px;
+/* Envelope: coloured body + a V-shaped flap, house number in the middle. */
+.envelope {
+  position: relative;
+  width: 28px; height: 20px; flex: none;
   display: grid; place-items: center;
-  background: var(--c, #555);
-  color: #fff; font-size: 12px; font-weight: 700;
+  border-radius: 3px;
+  background: var(--c, #888);
+  color: #fff; font-size: 11px; font-weight: 800;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+  overflow: hidden;
 }
-.chip.empty { background: transparent; border: 2px dashed rgba(255, 255, 255, 0.25); }
+.envelope::before {           /* flap */
+  content: '';
+  position: absolute; left: 50%; top: -11px;
+  width: 22px; height: 22px;
+  transform: translateX(-50%) rotate(45deg);
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+.envelope.urgent::after {     /* red stamp */
+  content: '';
+  position: absolute; right: 2px; bottom: 2px;
+  width: 6px; height: 6px; border-radius: 1px;
+  background: #e8312a; box-shadow: 0 0 0 1px #fff;
+}
+.envelope.empty { background: transparent; border: 2px dashed rgba(255, 255, 255, 0.25); box-shadow: none; }
+.envelope.empty::before { display: none; }
+.urgent { font-style: normal; font-size: 10px; font-weight: 800; color: #c62820; margin-left: 4px; }
 
 .mute {
   margin-left: auto;
@@ -159,11 +179,6 @@ canvas {
 }
 .letter:hover { border-color: var(--accent); }
 .letter.in-bag { background: #fff4c7; border-color: var(--gold); }
-.letter .dot {
-  width: 20px; height: 20px; border-radius: 50%;
-  display: grid; place-items: center;
-  background: var(--c); color: #fff; font-weight: 700; font-size: 11px;
-}
 .letter .who { flex: 1; font-weight: 600; }
 .letter .where { font-size: 11px; color: var(--muted); text-transform: uppercase; }
 .letter.in-bag .where { color: #9a7400; font-weight: 700; }

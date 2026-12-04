@@ -16,8 +16,8 @@ python -m http.server 8000      # then open http://localhost:8000
 | Key | Action |
 | --- | --- |
 | WASD / Arrows | Move (smooth, 8-way; slides along walls) |
-| 1–9 | At the Post Office: take/return a letter |
-| E / Space | Interact: at the Post Office fill the bag; on a doorstep deliver |
+| 1–9 | At the Post Office: pick / put back a specific letter |
+| E / Space | At the Post Office door: pick up letters from the queue. At a house door: deliver (wrong door = +3 s) |
 | Enter | Confirm (menus) |
 | Esc | Back / pause |
 | P / Esc | Pause |
@@ -29,9 +29,10 @@ python -m http.server 8000      # then open http://localhost:8000
 
 - **Step** = your centre entering a new tile (counted by `Player.stepsTaken`). Mud costs 2 steps. Cutting a corner diagonally counts the tile you cut through, so Par can never be beaten.
 - **Par** = true optimal route: Dijkstra distances + an exact solver over every way to split letters into trips (bag capacity) and order each trip. Walking the optimal route gives exactly Par.
-- **L1 Morning Round** (tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 5 letters, bag holds 5, Par shown, no timer.
+- **L1 Morning Round** (tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 5 letters, satchel holds 3 (two trips, Par 124), Par shown, no timer.
 - **Tiles** (level grids in `js/levels/`): 0 grass · 1 road (1.2x speed) · 2 tree/wall · 3 water · 4 bridge · 5 house · 6 house door (delivery) · 7 post office · 8 office door (pickup) · 9 mud (0.5x speed, 2 steps).
-- **L2 Storm Season** (hard): 6 letters, bag holds 2, river with 2 bridges, mud, 4 patrolling dogs (bite = +10 steps and the bag's letters go back to the office), 80 s limit, Par hidden until the end.
+- **L2 Storm Season** (hard): 6 letters (one urgent, first in the queue), satchel holds 3 (Par 124), river with 2 bridges, mud, 4 patrolling dogs (bite = +10 steps and the bag's letters go back to the office), 80 s limit, Par hidden until the end.
+- **Letters**: each level defines a queue; E takes letters front-first up to the satchel size (default 3). Envelopes are coloured like their house, and carried letters light up a matching ring on that house's door.
 - Grades: S = 100%, A ≥ 90%, B ≥ 80%, C ≥ 65%, else D. The results screen overlays your route on the optimal one.
 
 ## Project structure
