@@ -1,0 +1,58 @@
+# Village Messenger (G0140)
+
+Single-screen top-down delivery game. Pick up letters at the Post Office, deliver each to its house, return to the office, and get graded on **route efficiency = Par ÷ your steps**.
+
+## Run
+
+ES modules need an HTTP server (opening `index.html` via `file://` won't work):
+
+```
+python -m http.server 8000      # then open http://localhost:8000
+# or: npx serve .
+```
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD / Arrows | Move one tile per step (hold to keep walking) |
+| 1–9 | At the Post Office: take/return a letter |
+| E / Space | Interact: at the Post Office fill the bag; on a doorstep deliver |
+| Enter | Confirm (menus) |
+| Esc | Back / pause |
+| P / Esc | Pause |
+| R | Restart level |
+| M | Mute |
+| F3 | Debug overlay (FPS, frame time, state) |
+
+## Rules
+
+- **Step** = entering one tile. Mud costs 2 steps.
+- **Par** = true optimal route: Dijkstra distances + an exact solver over every way to split letters into trips (bag capacity) and order each trip. Walking the optimal route gives exactly Par.
+- **L1 Morning Round** (tutorial): 3 letters, bag holds 3, Par shown, no timer.
+- **L2 Storm Season** (hard): 6 letters, bag holds 2, river with 2 bridges, mud, 4 patrolling dogs (bite = +10 steps and the bag's letters go back to the office), 80 s limit, Par hidden until the end.
+- Grades: S = 100%, A ≥ 90%, B ≥ 80%, C ≥ 65%, else D. The results screen overlays your route on the optimal one.
+
+## Project structure
+
+```
+index.html            canvas (960x640), HUD bar, Restart button, loads js/main.js
+css/style.css         dark page, bordered pixel-friendly canvas, HUD/overlay styles
+js/main.js            grabs canvas, draws "Village Messenger" placeholder, boots the loop
+js/config.js          CANVAS_W/H, TILE, COLS, ROWS, COLORS, PLAYER_SPEED, TIMERS, grades
+js/game.js            state machine, level sessions, rules, render order (exports LEVELS)
+js/input.js           keyboard state + direction stack
+js/map.js             TileMap: terrain, collision, step costs, doorsteps
+js/player.js          grid movement with tweening
+js/letters.js         MailBag (letter states, capacity)
+js/pathfinding.js     Dijkstra + optimal multi-trip route solver (Par)
+js/hud.js             DOM HUD, overlays, Post Office panel, Restart button wiring
+js/hazards.js         patrolling dogs
+js/levels/level1.js   "Morning Round" data (tutorial)
+js/levels/level2.js   "Storm Season" data (hard)
+js/audio.js           synthesized WebAudio effects
+js/effects.js         toasts, particle bursts, screen shake
+js/renderer.js        canvas-shape sprites, pre-rendered static layer   (support)
+js/scoring.js         efficiency, grade, score                         (support)
+js/storage.js         progress/best scores in guarded localStorage     (support)
+```

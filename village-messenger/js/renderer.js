@@ -1,0 +1,386 @@
+// renderer.js — all drawing. Sprites are pure canvas shapes (no assets).
+// Static terrain + buildings are pre-rendered once per level to an offscreen
+// canvas; only animated things are drawn every frame.
+
+import { TILE, CANVAS_W, CANVAS_H, COLORS, T } from './config.js';
+
+/** Deterministic 0..1 noise per tile, so decoration never flickers. */
+function hash(x, y, salt = 0) {
+  let h = (x * 374761393 + y * 668265263 + salt * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function circle(g, x, y, r, fill) {
+  g.fillStyle = fill;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+// ---------------------------------------------------------------- terrain
+
+function drawGrass(g, x, y) {
+  const px = x * TILE, py = y * TILE;
+  g.fillStyle = `hsl(${COLORS.grassHue}, 36%, ${38 + hash(x, y) * 5}%)`;
+  g.fillRect(px, py, TILE, TILE);
+  g.strokeStyle = 'rgba(30, 70, 20, 0.35)';
+  g.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    const tx = px + 4 + hash(x, y, i + 1) * 24, ty = py + 6 + hash(x, y, i + 7) * 22;
+    g.beginPath();
+    g.moveTo(tx, ty); g.lineTo(tx - 2, ty - 4);
+    g.moveTo(tx, ty); g.lineTo(tx + 2, ty - 4);
+    g.stroke();
+  }
+}
+
+function drawTile(g, map, x, y) {
+  const t = map.terrainAt(x, y);
+  const px = x * TILE, py = y * TILE;
+  const cx = px + TILE / 2, cy = py + TILE / 2;
+
+  if (t === T.WATER || t === T.BRIDGE) {
+    g.fillStyle = COLORS.water;
+    g.fillRect(px, py, TILE, TILE);
+    // Foam where water meets land.
+    g.fillStyle = COLORS.foam;
+    const land = (nx, ny) => ![T.WATER, T.BRIDGE].includes(map.terrainAt(nx, ny));
+    if (land(x, y - 1)) g.fillRect(px, py, TILE, 3);
+    if (land(x, y + 1)) g.fillRect(px, py + TILE - 3, TILE, 3);
+    if (land(x - 1, y)) g.fillRect(px, py, 3, TILE);
+    if (land(x + 1, y)) g.fillRect(px + TILE - 3, py, 3, TILE);
+    if (t === T.BRIDGE) {
+      g.fillStyle = COLORS.bridge;
+      g.fillRect(px + 2, py, TILE - 4, TILE);
+      g.strokeStyle = '#6e4724';
+      g.lineWidth = 1;
+      for (let i = 0; i < TILE; i += 6) {
+        g.beginPath(); g.moveTo(px + 2, py + i + 0.5); g.lineTo(px + TILE - 2, py + i + 0.5); g.stroke();
+      }
+      g.fillStyle = COLORS.bridgeRail;
+      g.fillRect(px, py, 3, TILE);
+      g.fillRect(px + TILE - 3, py, 3, TILE);
+    }
+    return;
+  }
+
+  drawGrass(g, x, y);
+  switch (t) {
+    case T.PATH: {
+      g.fillStyle = COLORS.path;
+      g.fillRect(px, py, TILE, TILE);
+      g.fillStyle = 'rgba(120, 95, 50, 0.35)';
+      for (let i = 0; i < 4; i++) {
+        g.fillRect(px + hash(x, y, i + 3) * 28 + 2, py + hash(x, y, i + 9) * 28 + 2, 2, 2);
+      }
+      break;
+    }
+    case T.MUD: {
+      g.fillStyle = COLORS.mud;
+      roundRect(g, px + 1, py + 1, TILE - 2, TILE - 2, 6);
+      g.fill();
+      circle(g, px + 8 + hash(x, y, 2) * 14, py + 9 + hash(x, y, 4) * 12, 5, COLORS.mudDark);
+      circle(g, px + 10 + hash(x, y, 5) * 14, py + 12 + hash(x, y, 6) * 12, 3, '#8a6338');
+      break;
+    }
+    case T.TREE: {
+      circle(g, cx + 3, cy + 5, 13, 'rgba(0,0,0,0.25)');
+      g.fillStyle = COLORS.trunk;
+      g.fillRect(cx - 2, cy + 4, 4, 9);
+      circle(g, cx, cy - 1, 13, COLORS.treeDark);
+      circle(g, cx - 4, cy - 4, 8, COLORS.treeLight);
+      circle(g, cx + 4, cy + 1, 6, '#357d35');
+      circle(g, cx - 5, cy - 6, 3, 'rgba(255,255,255,0.18)');
+      break;
+    }
+    case T.FLOWER: {
+      const colors = ['#f6d743', '#f28ab2', '#ffffff', '#c59df5'];
+      for (let i = 0; i < 4; i++) {
+        const fx = px + 5 + hash(x, y, i + 11) * 22, fy = py + 5 + hash(x, y, i + 17) * 22;
+        circle(g, fx, fy, 2.5, colors[(i + Math.floor(hash(x, y) * 4)) % 4]);
+        circle(g, fx, fy, 1, '#b5651d');
+      }
+      break;
+    }
+    case T.FENCE: {
+      g.fillStyle = '#8a6a44';
+      g.fillRect(px, cy - 6, TILE, 3);
+      g.fillRect(px, cy + 2, TILE, 3);
+      g.fillStyle = '#6b4f30';
+      g.fillRect(px + 3, cy - 10, 4, 18);
+      g.fillRect(px + TILE - 7, cy - 10, 4, 18);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// -------------------------------------------------------------- buildings
+
+function drawBuilding(g, b) {
+  const x = b.x * TILE, y = b.y * TILE, w = b.w * TILE, h = b.h * TILE;
+  const wallH = 14;
+  const roofH = h - wallH;
+
+  // Shadow
+  g.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  g.fillRect(x + 5, y + 6, w, h);
+
+  // Front wall with door and windows
+  g.fillStyle = b.isOffice ? '#e8dcc4' : COLORS.wall;
+  g.fillRect(x, y + roofH, w, wallH);
+  const doorCx = b.door.x * TILE + TILE / 2;
+  g.fillStyle = COLORS.door;
+  g.fillRect(doorCx - 6, y + roofH + 2, 12, wallH - 2);
+  circle(g, doorCx + 3, y + roofH + 8, 1.2, '#e0c060');
+  g.fillStyle = '#7fb3d5';
+  for (const wx of [x + 8, x + w - 18]) {
+    if (Math.abs(wx + 5 - doorCx) > 14) g.fillRect(wx, y + roofH + 3, 10, 7);
+  }
+
+  // Roof with shingles and a ridge line
+  g.fillStyle = b.color;
+  g.fillRect(x - 2, y, w + 4, roofH);
+  g.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+  g.lineWidth = 1;
+  for (let ry = y + 6; ry < y + roofH; ry += 6) {
+    g.beginPath(); g.moveTo(x - 2, ry + 0.5); g.lineTo(x + w + 2, ry + 0.5); g.stroke();
+  }
+  g.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  g.fillRect(x - 2, y + roofH / 2 - 1.5, w + 4, 3);
+  g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  g.fillRect(x - 2, y, w + 4, roofH / 2 - 1.5);
+  // Chimney
+  g.fillStyle = '#7a4a35';
+  g.fillRect(x + w - 14, y + 3, 7, 9);
+
+  const cx = x + w / 2, cy = y + roofH / 2;
+  if (b.isOffice) {
+    // "POST" sign with an envelope icon
+    g.fillStyle = '#fdf6e3';
+    roundRect(g, cx - 34, cy - 13, 68, 26, 5);
+    g.fill();
+    g.strokeStyle = '#7a1f18'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#ffffff';
+    g.fillRect(cx - 28, cy - 7, 16, 12);
+    g.strokeStyle = '#b8322a'; g.lineWidth = 1.5;
+    g.strokeRect(cx - 28, cy - 7, 16, 12);
+    g.beginPath(); g.moveTo(cx - 28, cy - 7); g.lineTo(cx - 20, cy); g.lineTo(cx - 12, cy - 7); g.stroke();
+    g.fillStyle = '#7a1f18';
+    g.font = 'bold 13px system-ui, sans-serif';
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText('POST', cx - 7, cy + 1);
+  } else {
+    // House number badge + family name
+    circle(g, cx, cy - 4, 10, '#fdf6e3');
+    g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(cx, cy - 4, 10, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#2b2b2b';
+    g.font = 'bold 13px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(b.id), cx, cy - 3);
+    g.font = 'bold 9px system-ui, sans-serif';
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.fillText(b.name.toUpperCase(), cx, cy + 13);
+  }
+
+  // Doormat on the doorstep
+  g.fillStyle = b.isOffice ? '#a23a2c' : '#8b6b3e';
+  g.fillRect(b.door.x * TILE + 7, b.door.y * TILE + 3, TILE - 14, 7);
+}
+
+/** Pre-renders terrain + buildings into an offscreen canvas. */
+export function buildStaticLayer(map) {
+  const canvas = document.createElement('canvas');
+  canvas.width = CANVAS_W;
+  canvas.height = CANVAS_H;
+  const g = canvas.getContext('2d');
+  for (let y = 0; y < map.rows; y++) for (let x = 0; x < map.cols; x++) drawTile(g, map, x, y);
+  for (const b of map.buildings) drawBuilding(g, b);
+  return canvas;
+}
+
+// ----------------------------------------------------------- dynamic layer
+
+export function drawWaterShimmer(ctx, map, time) {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 1.5;
+  for (const { x, y } of map.waterTiles) {
+    const phase = (time * 10 + hash(x, y) * TILE) % TILE;
+    const px = x * TILE, py = y * TILE + 8 + hash(x, y, 3) * 16;
+    ctx.beginPath();
+    ctx.moveTo(px + phase - 6, py);
+    ctx.quadraticCurveTo(px + phase - 3, py - 2, px + phase, py);
+    ctx.stroke();
+  }
+}
+
+/** Pulsing ring + bouncing arrow over a doorstep. */
+export function drawDoorMarker(ctx, door, time, color) {
+  const cx = door.x * TILE + TILE / 2, cy = door.y * TILE + TILE / 2;
+  const pulse = (Math.sin(time * 5) + 1) / 2;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.5 + pulse * 0.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10 + pulse * 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const ay = cy - 30 + Math.sin(time * 6) * 4;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 7, ay - 6); ctx.lineTo(cx + 7, ay - 6); ctx.lineTo(cx, ay + 4);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+}
+
+export function drawPlayer(ctx, p, carrying) {
+  const cx = p.x * TILE + TILE / 2, cy = p.y * TILE + TILE / 2;
+  const step = p.moving ? Math.sin(p.walk) : 0;
+  const bob = Math.abs(step) * -1.5;
+  const side = p.dir === 'left' ? -1 : 1;
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + 12, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Legs
+  ctx.fillStyle = '#1d2f55';
+  ctx.fillRect(cx - 5, cy + 4 + step * 2, 4, 7);
+  ctx.fillRect(cx + 1, cy + 4 - step * 2, 4, 7);
+
+  // Mail bag behind the body when facing up, otherwise in front.
+  const drawBag = () => {
+    ctx.fillStyle = COLORS.mailbag;
+    roundRect(ctx, cx + side * 5 - 5, cy - 1 + bob, 10, 9, 2);
+    ctx.fill();
+    if (carrying > 0) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx + side * 5 - 3, cy - 3 + bob, 6, 4);
+    }
+  };
+  if (p.dir === 'up') drawBag();
+
+  // Body (uniform)
+  ctx.fillStyle = COLORS.uniform;
+  roundRect(ctx, cx - 7, cy - 5 + bob, 14, 12, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#6b4a22'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 6, cy - 4 + bob); ctx.lineTo(cx + 6, cy + 5 + bob); ctx.stroke();
+  if (p.dir !== 'up') drawBag();
+
+  // Head + cap
+  circle(ctx, cx, cy - 10 + bob, 6.5, COLORS.skin);
+  ctx.fillStyle = COLORS.cap;
+  ctx.beginPath(); ctx.arc(cx, cy - 11 + bob, 6.8, Math.PI, 0); ctx.fill();
+  const brim = { up: [0, -6], down: [0, -4], left: [-6, -6], right: [6, -6] }[p.dir];
+  ctx.fillRect(cx + brim[0] - 5, cy - 11 + bob + (p.dir === 'down' ? 2 : 0), 10, 2.5);
+  // Eyes
+  ctx.fillStyle = '#222';
+  if (p.dir === 'down') {
+    ctx.fillRect(cx - 3, cy - 8 + bob, 1.8, 2); ctx.fillRect(cx + 1.5, cy - 8 + bob, 1.8, 2);
+  } else if (p.dir !== 'up') {
+    ctx.fillRect(cx + side * 3, cy - 8 + bob, 1.8, 2);
+  }
+}
+
+export function drawDog(ctx, dog) {
+  const cx = dog.x * TILE + TILE / 2, cy = dog.y * TILE + TILE / 2;
+  const angle = Math.atan2(dog.vy, dog.vx);
+  const leg = Math.sin(dog.anim) * 3;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + 9, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  // Legs
+  ctx.fillStyle = '#5c3a1f';
+  ctx.fillRect(4 + leg, -9, 4, 4); ctx.fillRect(4 - leg, 5, 4, 4);
+  ctx.fillRect(-8 - leg, -9, 4, 4); ctx.fillRect(-8 + leg, 5, 4, 4);
+  // Tail (wagging)
+  ctx.strokeStyle = '#7a4c28'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-16, Math.sin(dog.anim * 2) * 5); ctx.stroke();
+  ctx.lineCap = 'butt';
+  // Body
+  ctx.fillStyle = COLORS.dog;
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#6b4224';
+  ctx.beginPath(); ctx.ellipse(-2, 0, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
+  // Head, ears, snout
+  circle(ctx, 11, 0, 6.5, '#9a6a40');
+  ctx.fillStyle = '#4a2d16';
+  ctx.beginPath(); ctx.ellipse(9, -6, 3, 2, 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(9, 6, 3, 2, -0.5, 0, Math.PI * 2); ctx.fill();
+  circle(ctx, 17, 0, 2.2, '#222');
+  ctx.restore();
+
+  if (dog.alert) {
+    ctx.fillStyle = '#fff';
+    roundRect(ctx, cx - 6, cy - 32, 12, 15, 4);
+    ctx.fill();
+    ctx.fillStyle = '#d62d20';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('!', cx, cy - 24);
+  }
+}
+
+/** Draws a tile path (array or array of segments) through tile centres. */
+export function drawRoute(ctx, segments, { color, width, dash = [], offset = 0 }) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.setLineDash(dash);
+  for (const seg of segments) {
+    if (seg.length < 2) continue;
+    ctx.beginPath();
+    seg.forEach((p, i) => {
+      const x = p.x * TILE + TILE / 2 + offset, y = p.y * TILE + TILE / 2 + offset;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawToast(ctx, text, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = '600 16px system-ui, sans-serif';
+  const w = Math.min(CANVAS_W - 40, ctx.measureText(text).width + 36);
+  const x = (CANVAS_W - w) / 2, y = 44;
+  ctx.fillStyle = COLORS.toastBg;
+  roundRect(ctx, x, y, w, 34, 10);
+  ctx.fill();
+  ctx.fillStyle = COLORS.toastInk;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, CANVAS_W / 2, y + 17, w - 20);
+  ctx.restore();
+}
+
+export function drawParticles(ctx, particles) {
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size * 0.7);
+  }
+  ctx.globalAlpha = 1;
+}
