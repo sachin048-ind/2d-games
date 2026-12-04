@@ -22,7 +22,7 @@ export default {
   name: 'Storm Season',
   tag: 'Hard',
   // capacity: omitted -> SATCHEL_CAPACITY (3)
-  // Read from config each time the level starts (live-tunable).
+  // Read from config each time the level starts (F2 panel tunable).
   get timeLimit() { return T.TIME_LIMIT; },
   get lives() { return T.LIVES; },
   showPar: false,

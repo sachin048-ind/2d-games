@@ -27,6 +27,7 @@ import { LetterManager } from './letters.js';
 import { TripTracker } from './trips.js';
 import { Tutorial, drawTutorialBox } from './tutorial.js';
 import { Input } from './input.js';
+import { DebugPanel } from './debugpanel.js';
 import { Hud, buildHudView, drawTopBar, TOP_BAR_H } from './hud.js';
 import {
   buildTargetMarkers, drawTargetEnvelope, buildPlanningView, drawPlanningView,
@@ -160,6 +161,7 @@ function createStates(g) {
         const newHigh = g.recordHighScore(total); // also saves progress
 
         sfx.complete();
+        g.logRun('complete', r);
         const hasNext = s.index + 1 < LEVELS.length;
         g.hud.showResults(s.level, r, {
           isNewBest, hasNext, nextName: hasNext ? LEVELS[s.index + 1].name : '',
@@ -183,6 +185,7 @@ function createStates(g) {
         sfx.fail();
         // Completed levels of this run + what was earned on the failed level.
         const finalScore = g.runTotal() + g.session.score;
+        g.logRun(reason === 'lives' ? 'game over: no lives' : 'game over: time up', { score: finalScore });
         const newHigh = g.recordHighScore(finalScore);
         g.hud.showGameOver(g.session.level, g.session.mail, {
           reason, finalScore, highScore: g.progress.highScore, newHigh,
@@ -227,6 +230,8 @@ export class Game {
     this.ctx = canvas.getContext('2d');
     this.input = new Input();
     this.input.bindButton(document.getElementById('restart-btn'), 'restart');
+    // F2 tuning panel (its DOM is built the first time it opens).
+    this.debugPanel = new DebugPanel(canvas.parentElement, { onRestart: () => this.restart() });
     this.hud = new Hud(LEVELS, (action, data) => this.handleAction(action, data));
     this.fx = new Effects();
     this.progress = loadProgress();
@@ -300,6 +305,7 @@ export class Game {
     if (I.wasPressed('mute')) this.toggleMute();
     if (I.wasPressed('debug')) this.debug = !this.debug;
     if (I.wasPressed('debugPath')) this.debugPath = !this.debugPath;
+    if (I.wasPressed('debugPanel')) this.debugPanel.toggle();
 
     // Restart (R key or the HTML Restart button) works from any state.
     if (I.wasPressed('restart')) this.restart();
@@ -446,6 +452,40 @@ export class Game {
     this.fx.reset();
     this.input.clear();
     this.hud.hideMailPanel();
+  }
+
+  /**
+   * Console run log at the end of a level (complete or game over): time left,
+   * efficiency, hits and the per-trip breakdown, for balancing.
+   */
+  logRun(outcome, result = {}) {
+    const s = this.session;
+    const limit = s.level.timeLimit;
+    const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
+    const summary = {
+      level: `${s.level.id} ${s.level.name}`,
+      outcome,
+      timeLeft: limit ? `${Math.max(0, limit - s.elapsed).toFixed(1)} s of ${limit}` : '—',
+      steps: s.steps,
+      par: s.optimal.cost,
+      efficiency: pct(s.steps ? Math.min(1, s.optimal.cost / s.steps) : null),
+      avgTripEfficiency: pct(s.trips.averageEfficiency),
+      hits: s.bites,
+      livesLeft: s.lives ?? '—',
+      delivered: `${s.mail.deliveredCount}/${s.mail.letters.length}`,
+      wrongDoors: s.wrongDoors,
+      score: result.score ?? s.score,
+    };
+    console.groupCollapsed?.(`%c[Village Messenger] Level ${s.level.id}: ${outcome} · ${summary.timeLeft} left · efficiency ${summary.efficiency} · ${s.bites} hit(s)`,
+      'color:#b8322a;font-weight:bold');
+    console.table?.([summary]);
+    if (s.trips.completed.length) {
+      console.table?.(s.trips.completed.map((t) => ({
+        trip: t.number, ended: t.reason, steps: t.actual, best: t.optimal, efficiency: pct(t.efficiency), bonus: t.bonus,
+      })));
+    }
+    console.groupEnd?.();
+    return summary;
   }
 
   /** Sum of the level scores completed in the current run. */

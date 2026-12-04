@@ -77,8 +77,8 @@ export const WALKABLE_TILES = new Set([
 export const STEP_COST = Object.freeze({ [TILE_TYPE.MUD]: 2 });
 
 // ==========================================================================
-// TUNING — every gameplay number. Plain (mutable) objects so values can be
-// changed while playing; TUNING_DEFAULTS keeps the originals.
+// TUNING — every gameplay number. Plain (mutable) objects so the F2 debug
+// panel can change them while playing; TUNING_DEFAULTS keeps the originals.
 // Code reads these at the moment it needs them, so live edits take effect
 // immediately (time limits and lives apply from the next level start).
 // Balance targets and how the timers were derived: see tools/balance.js.
@@ -189,7 +189,7 @@ export const BALANCE = {
   L2_REQUIRED_EFFICIENCY: 0.75,   // Level 2 should only be finishable at or above this
 };
 
-/** The tunable groups. */
+/** The tunable groups (what the F2 panel edits). */
 export const TUNABLE = { PLAYER, SPEED_MODIFIER, LEVEL_TUNING, HAZARDS, TIMERS, TUTORIAL, FX, SCORE, STARS };
 
 /** Untouched copy of every tunable value, for "reset to defaults". */

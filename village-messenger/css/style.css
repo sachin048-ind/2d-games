@@ -308,3 +308,32 @@ canvas {
 @media (prefers-reduced-motion: reduce) {
   .overlay:not([hidden]), .overlay:not([hidden]) .card, .star.on, .press-start { animation: none; }
 }
+
+/* ------------------------------------------------- F2 tuning panel (debug) */
+
+.debug-panel {
+  position: absolute;
+  top: 7.5%; left: 1%;
+  width: min(300px, 46%);
+  max-height: 88%;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 14, 20, 0.92);
+  color: #e8eefc;
+  font: 12px/1.3 ui-monospace, Consolas, monospace;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  z-index: 5;
+}
+.debug-panel[hidden] { display: none; }
+.debug-panel h3 { margin: 0 0 2px; font-size: 13px; }
+.debug-panel h4 { margin: 10px 0 4px; font-size: 11px; color: #9fb4e8; text-transform: uppercase; letter-spacing: 0.06em; }
+.debug-panel .note { margin: 0 0 4px; color: #8a93a8; }
+.debug-panel .row { display: grid; grid-template-columns: 1fr 70px; gap: 2px 6px; align-items: center; margin: 4px 0; }
+.debug-panel .row .name { grid-column: 1 / -1; }
+.debug-panel .row em { color: #ffcf5a; font-style: normal; font-size: 10px; }
+.debug-panel input[type="range"] { width: 100%; }
+.debug-panel input[type="number"] { width: 100%; background: #1d2230; color: inherit; border: 1px solid #39425a; border-radius: 4px; padding: 2px 4px; }
+.debug-panel .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.debug-panel button { flex: 1; padding: 5px 6px; border-radius: 6px; border: 1px solid #39425a; background: #252c3d; color: inherit; font: inherit; cursor: pointer; }
+.debug-panel button:hover { border-color: #9fb4e8; }

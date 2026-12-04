@@ -27,6 +27,7 @@ export const KEY_BINDINGS = Object.freeze({
   mute: ['KeyM'],
   debug: ['F3'],                    // FPS overlay
   debugPath: ['F4'],                // optimal-path overlay
+  debugPanel: ['F2'],               // tuning panel
   // Letter slots at the Post Office counter
   ...Object.fromEntries(
     Array.from({ length: 9 }, (_, i) => [`slot${i + 1}`, [`Digit${i + 1}`, `Numpad${i + 1}`]]),
@@ -37,7 +38,10 @@ export const MOVE_ACTIONS = ['up', 'down', 'left', 'right'];
 
 // Keys whose browser default must be suppressed:
 // arrows/space scroll the page, F3 opens "find next", F4 can focus the address bar.
-const PREVENT_DEFAULT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'F3', 'F4']);
+const PREVENT_DEFAULT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'F2', 'F3', 'F4']);
+
+/** Typing in a form field (e.g. the F2 tuning panel) must not steer the game. */
+const isFormField = (el) => !!el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
 
 export class Input {
   constructor(target = window) {
@@ -61,6 +65,7 @@ export class Input {
   }
 
   onKeyDown(e) {
+    if (isFormField(e.target) && e.code !== 'F2') return; // let sliders / number boxes work
     if (PREVENT_DEFAULT.has(e.code)) e.preventDefault();
     const actions = this.codeToActions.get(e.code);
     if (!actions) return;

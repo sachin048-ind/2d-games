@@ -19,7 +19,7 @@ export default {
   name: 'Morning Round',
   tag: 'Tutorial',
   // capacity: omitted -> SATCHEL_CAPACITY (3)
-  // Read from config each time a level starts, so it can be tuned live.
+  // Read from config each time a level starts, so the F2 panel can tune it.
   get timeLimit() { return LEVEL_TUNING[1].TIME_LIMIT; },
   showPar: true,
   tutorial: true,
