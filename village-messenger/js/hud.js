@@ -268,6 +268,7 @@ export class Hud {
         <h1>Village Messenger</h1>
         <p class="tagline">Deliver every letter. Waste no steps.</p>
         <div class="level-list">${buttons}</div>
+        ${progress.highScore ? `<p class="high-score">High score: <b>${progress.highScore}</b></p>` : ''}
         <p class="press-start">Press <kbd>ENTER</kbd> to start</p>
         ${progress.unlocked > 1 ? '<p class="hint">or press <kbd>2</kbd> for Level 2</p>' : ''}
       </div>`);
@@ -301,62 +302,82 @@ export class Hud {
       </div>`);
   }
 
-  showResults(level, r, isNewBest, hasNext) {
+  /**
+   * LEVEL_COMPLETE. `r` comes from evaluateRun(); `run` = { total, highScore,
+   * newHigh } for the whole run so far.
+   */
+  showResults(level, r, { isNewBest, hasNext, nextName, run }) {
+    const next = hasNext ? `Press <kbd>ENTER</kbd> for Level ${level.id + 1}${nextName ? `: ${nextName}` : ''}` : 'Press <kbd>ENTER</kbd> to finish';
     this.show(`
       <div class="card results">
         <p class="eyebrow">Level ${level.id} complete</p>
         <div class="grade grade-${r.grade}">${r.grade}</div>
-        <p class="grade-label">${r.gradeLabel}${isNewBest ? ' · <span class="new-best">New best!</span>' : ''}</p>
+        <p class="grade-label">${r.gradeLabel}${isNewBest ? ' · <span class="new-best">New level best!</span>' : ''}</p>
         <table class="stats">
-          <tr><th>Your steps</th><td>${r.steps}</td></tr>
-          <tr><th>Par (shortest)</th><td>${r.par}</td></tr>
-          <tr><th>Efficiency</th><td>${pct(r.efficiency)}</td></tr>
-          <tr><th>Time</th><td>${mmss(r.elapsed)}</td></tr>
-          <tr><th>Dog bites</th><td>${r.bites}</td></tr>
-          ${r.tripCount ? `<tr><th>Avg trip efficiency</th><td>${pct(r.tripEfficiency)} (${r.tripCount} trip${r.tripCount > 1 ? 's' : ''})</td></tr>` : ''}
-          <tr class="sub"><th>Deliveries</th><td>+${r.deliveryScore}</td></tr>
-          ${r.tripBonus ? `<tr class="sub"><th>Route bonuses</th><td>+${r.tripBonus}</td></tr>` : ''}
-          <tr class="sub"><th>Efficiency bonus</th><td>+${r.efficiencyBonus}</td></tr>
-          ${r.timeBonus ? `<tr class="sub"><th>Time bonus</th><td>+${r.timeBonus}</td></tr>` : ''}
-          ${r.bites ? `<tr class="sub"><th>Bite penalty</th><td>−${r.bitePenalty}</td></tr>` : ''}
-          <tr class="total"><th>Score</th><td>${r.score}</td></tr>
+          <tr><th>Deliveries</th><td>${r.deliveries} × 100 = +${r.deliveryScore}</td></tr>
+          ${r.tripBonus ? `<tr><th>Route bonuses</th><td>+${r.tripBonus}</td></tr>` : ''}
+          <tr><th>Avg trip efficiency</th><td>${r.tripEfficiency === null ? '—' : pct(r.tripEfficiency)}</td></tr>
+          <tr><th>Steps / Par</th><td>${r.steps} / ${r.par} → +${r.efficiencyBonus}</td></tr>
+          ${r.timeLimit ? `<tr><th>Time left bonus</th><td>${mmss(r.timeLeft)} × 10 = +${r.timeBonus}</td></tr>` : ''}
+          ${r.bites ? `<tr><th>Dog bites</th><td>${r.bites} → −${r.bitePenalty}</td></tr>` : ''}
+          <tr class="total"><th>Level score</th><td>${r.score}</td></tr>
+          <tr class="sub"><th>Run total</th><td>${run.total}${run.newHigh ? ' · <span class="new-best">New high score!</span>' : ''}</td></tr>
         </table>
         <p class="legend"><span class="sw optimal"></span>Optimal route <span class="sw yours"></span>Your route</p>
+        <p class="press-start">${next}</p>
         <div class="actions vertical">
-          <button class="primary" data-action="${hasNext ? 'next' : 'title'}">${hasNext ? 'Next level' : 'Finish'} <kbd>Enter</kbd></button>
-          <button data-action="restart">Retry <kbd>R</kbd></button>
+          <button class="primary" data-action="next">${hasNext ? 'Next level' : 'Finish'} <kbd>Enter</kbd></button>
+          <button data-action="restart">Replay level <kbd>R</kbd></button>
         </div>
       </div>`, 'side');
   }
 
-  /** Game over: reason 'time' (clock ran out) or 'lives' (no hearts left). */
-  showGameOver(level, mail, reason = 'time') {
+  /** GAME_OVER: reason 'time' (clock hit 0) or 'lives' (no hearts left). */
+  showGameOver(level, mail, { reason, finalScore, highScore, newHigh }) {
     const title = reason === 'lives' ? 'Out of lives!' : "Time's up!";
-    const why = reason === 'lives' ? 'The dogs got the better of you.' : 'The village is still waiting…';
+    const why = reason === 'lives'
+      ? 'The guard dogs got the better of you: no lives left.'
+      : 'The timer reached 0:00 before every letter was delivered.';
     this.show(`
       <div class="card small">
-        <p class="eyebrow">Level ${level.id}</p>
+        <p class="eyebrow">Game over · Level ${level.id}</p>
         <h2>${title}</h2>
-        <p>You delivered ${mail.deliveredCount} of ${mail.letters.length} letters. ${why}</p>
+        <p>${why}<br>Delivered ${mail.deliveredCount} of ${mail.letters.length} letters.</p>
+        <table class="stats">
+          <tr class="total"><th>Final score</th><td>${finalScore}</td></tr>
+          <tr class="sub"><th>High score</th><td>${highScore}${newHigh ? ' · <span class="new-best">New!</span>' : ''}</td></tr>
+        </table>
+        <p class="press-start">Press <kbd>R</kbd> to restart</p>
         <div class="actions vertical">
-          <button class="primary" data-action="restart">Try again <kbd>Enter</kbd></button>
+          <button class="primary" data-action="restart">Restart from Level 1 <kbd>R</kbd></button>
           <button data-action="title">Quit to title <kbd>Esc</kbd></button>
         </div>
       </div>`);
   }
 
-  showVictory(progress) {
-    const rows = this.levels.map((lv) => {
-      const b = progress.best[lv.id];
-      return `<tr><th>${lv.name}</th><td>${b ? `${b.grade} · ${pct(b.efficiency)} · ${b.score}` : '—'}</td></tr>`;
+  /** VICTORY after the last level: run total, star rating and per-level scores. */
+  showVictory({ total, stars, results, highScore, newHigh }) {
+    const starRow = [1, 2, 3].map((n) => `<span class="star ${n <= stars ? 'on' : ''}">★</span>`).join('');
+    const rows = this.levels.map((lv, i) => {
+      const r = results[i];
+      return `<tr><th>${lv.name}</th><td>${r ? `${r.grade} · ${pct(r.efficiency)} · ${r.score}` : '—'}</td></tr>`;
     }).join('');
     this.show(`
-      <div class="card">
+      <div class="card victory">
         <p class="eyebrow">All rounds complete</p>
         <h2>The village thanks you!</h2>
-        <p>Every letter reached its home. Can you get an <b>S</b> on every level?</p>
-        <table class="stats">${rows}</table>
-        <div class="actions"><button class="primary" data-action="title">Back to title <kbd>Enter</kbd></button></div>
+        <div class="stars" aria-label="${stars} of 3 stars">${starRow}</div>
+        <p class="star-note">Stars rate route efficiency and time left across the run.</p>
+        <table class="stats">
+          ${rows}
+          <tr class="total"><th>Total score</th><td>${total}</td></tr>
+          <tr class="sub"><th>High score</th><td>${highScore}${newHigh ? ' · <span class="new-best">New!</span>' : ''}</td></tr>
+        </table>
+        <p class="press-start">Press <kbd>R</kbd> to play again</p>
+        <div class="actions">
+          <button class="primary" data-action="restart">Play again <kbd>R</kbd></button>
+          <button data-action="title">Title <kbd>Esc</kbd></button>
+        </div>
       </div>`);
   }
 }

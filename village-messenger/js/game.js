@@ -33,7 +33,7 @@ import {
   buildFirstTripGuide, drawFirstTripGuide,
 } from './planning.js';
 import { Effects } from './effects.js';
-import { evaluateRun } from './scoring.js';
+import { evaluateRun, starRating } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import {
@@ -70,8 +70,8 @@ function createStates(g) {
       },
       update() {
         const I = g.input;
-        if (I.wasPressed('confirm', 'interact', 'slot1')) g.startLevel(0);
-        else if (I.wasPressed('slot2')) g.startLevel(1);
+        if (I.wasPressed('confirm', 'interact', 'slot1')) g.newRun(0);
+        else if (I.wasPressed('slot2')) g.newRun(1);
       },
       render(ctx) { g.renderWorld(ctx); },
       exit() { g.hud.hide(); },
@@ -82,9 +82,7 @@ function createStates(g) {
     // rundown on Level 2. A fresh session is built here.
     [STATE.TUTORIAL]: {
       enter({ levelIndex = 0 } = {}) {
-        g.session = g.createSession(levelIndex);
-        g.fx.reset();
-        g.hud.hideMailPanel();
+        g.resetLevelState(levelIndex);
         g.hud.showIntro(g.session.level, g.session.optimal.cost);
       },
       update() {
@@ -142,17 +140,24 @@ function createStates(g) {
           timeLimit: s.level.timeLimit, bites: s.bites,
           deliveryScore: s.deliveryPoints, tripBonus: s.trips.totalBonus,
           tripEfficiency: s.trips.averageEfficiency, tripCount: s.trips.completed.length,
+          deliveries: s.mail.deliveredCount,
         });
         g.result = r;
+        g.run.results[s.index] = r;            // replaying a level overwrites its entry
 
         const prev = g.progress.best[s.level.id];
         const isNewBest = !prev || r.score > prev.score;
         if (isNewBest) g.progress.best[s.level.id] = { grade: r.grade, efficiency: r.efficiency, score: r.score };
         g.progress.unlocked = Math.max(g.progress.unlocked, Math.min(LEVELS.length, s.index + 2));
-        saveProgress(g.progress);
+        const total = g.runTotal();
+        const newHigh = g.recordHighScore(total); // also saves progress
 
         sfx.complete();
-        g.hud.showResults(s.level, r, isNewBest, s.index + 1 < LEVELS.length);
+        const hasNext = s.index + 1 < LEVELS.length;
+        g.hud.showResults(s.level, r, {
+          isNewBest, hasNext, nextName: hasNext ? LEVELS[s.index + 1].name : '',
+          run: { total, highScore: g.progress.highScore, newHigh },
+        });
       },
       update() {
         const I = g.input;
@@ -168,12 +173,16 @@ function createStates(g) {
     [STATE.GAME_OVER]: {
       enter({ reason = 'time' } = {}) {
         sfx.fail();
-        g.hud.showGameOver(g.session.level, g.session.mail, reason);
+        // Completed levels of this run + what was earned on the failed level.
+        const finalScore = g.runTotal() + g.session.score;
+        const newHigh = g.recordHighScore(finalScore);
+        g.hud.showGameOver(g.session.level, g.session.mail, {
+          reason, finalScore, highScore: g.progress.highScore, newHigh,
+        });
       },
       update() {
-        const I = g.input;
-        if (I.wasPressed('confirm')) g.restart();
-        else if (I.wasPressed('back')) g.changeState(STATE.MENU);
+        // R (handled globally) restarts from Level 1.
+        if (g.input.wasPressed('back')) g.changeState(STATE.MENU);
       },
       render(ctx) { g.renderWorld(ctx); },
       exit() { g.hud.hide(); },
@@ -181,8 +190,17 @@ function createStates(g) {
 
     // ---------------------------------------------------------- VICTORY
     [STATE.VICTORY]: {
-      enter() { g.hud.showVictory(g.progress); },
+      enter() {
+        const results = LEVELS.map((_, i) => g.run.results[i] ?? null);
+        const total = g.runTotal();
+        const newHigh = g.recordHighScore(total);
+        g.hud.showVictory({
+          total, stars: starRating(results), results,
+          highScore: g.progress.highScore, newHigh,
+        });
+      },
       update() {
+        // R (handled globally) plays again from Level 1.
         if (g.input.wasPressed('confirm', 'back')) g.changeState(STATE.MENU);
       },
       render(ctx) { g.renderWorld(ctx); },
@@ -207,6 +225,7 @@ export class Game {
 
     this.clock = 0;          // global animation clock (seconds)
     this.session = null;
+    this.run = { results: {} }; // level index -> result, for the current run
     this.result = null;
 
     // Debug overlays: F3 = FPS/state, F4 = optimal path
@@ -379,10 +398,51 @@ export class Game {
     this.changeState(STATE.TUTORIAL, { levelIndex: index });
   }
 
-  /** Restart button / R key: replay the current level (Level 1 from the menu). */
+  /** Starts a fresh run (scores of earlier levels forgotten) at `index`. */
+  newRun(index = 0) {
+    this.run = { results: {} };
+    this.startLevel(index);
+  }
+
+  /**
+   * Restart button / R key.
+   *  - during a level (or its briefing, pause or results): replay that level
+   *  - on the menu, after GAME_OVER or after VICTORY: a new run from Level 1
+   */
   restart() {
-    if (this.is(STATE.MENU) || this.is(STATE.VICTORY)) this.startLevel(0);
-    else this.startLevel(this.session.index);
+    if (this.is(STATE.MENU) || this.is(STATE.VICTORY) || this.is(STATE.GAME_OVER)) {
+      this.newRun(0);
+      return;
+    }
+    delete this.run.results[this.session.index]; // the replay replaces its score
+    this.startLevel(this.session.index);
+  }
+
+  /**
+   * Everything a level attempt owns is rebuilt here: map, player, letters
+   * (and their event listeners), dogs, trips, tutorial, timer and score live
+   * in the new session; effects, held keys and the mail panel are cleared.
+   * Nothing from the previous attempt survives.
+   */
+  resetLevelState(levelIndex) {
+    this.session = this.createSession(levelIndex);
+    this.result = null;
+    this.fx.reset();
+    this.input.clear();
+    this.hud.hideMailPanel();
+  }
+
+  /** Sum of the level scores completed in the current run. */
+  runTotal() {
+    return Object.values(this.run.results).reduce((sum, r) => sum + r.score, 0);
+  }
+
+  /** Keeps the best score ever in localStorage. Returns true if it is new. */
+  recordHighScore(score) {
+    const isNew = score > (this.progress.highScore ?? 0);
+    if (isNew) this.progress.highScore = score;
+    saveProgress(this.progress);
+    return isNew;
   }
 
   nextLevel() {
@@ -401,7 +461,7 @@ export class Game {
   /** Clicks from DOM buttons (overlay cards, mail panel, HUD, Restart). */
   handleAction(action, data = {}) {
     switch (action) {
-      case 'start': this.startLevel(Number(data.level) || 0); break;
+      case 'start': this.newRun(Number(data.level) || 0); break;
       case 'play': if (this.is(STATE.TUTORIAL)) this.changeState(STATE.PLAYING); break;
       case 'resume': if (this.is(STATE.PAUSED)) this.changeState(STATE.PLAYING); break;
       case 'restart': this.restart(); break;

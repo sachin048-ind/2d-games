@@ -114,9 +114,13 @@ export const TRIP_BONUS = [
 export const SCORE = Object.freeze({
   DELIVERY: 100,            // base points per delivered letter
   EFFICIENCY_MAX: 1000,     // × (par / steps) at level end
-  TIME_BONUS_PER_SEC: 5,    // per second left on timed levels
+  TIME_BONUS_PER_SEC: 10,   // per second left on timed levels
   BITE_PENALTY: 50,         // per dog bite
 });
+
+// Victory star rating: per level, 0.75 × efficiency (par / steps) + 0.25 ×
+// share of time left; averaged over the run, then compared to these cut-offs.
+export const STARS = Object.freeze({ THREE: 0.85, TWO: 0.65, EFFICIENCY_WEIGHT: 0.75 });
 
 // Efficiency (par / steps) thresholds, best first.
 export const GRADES = [

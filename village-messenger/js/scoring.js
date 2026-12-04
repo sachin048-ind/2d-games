@@ -1,6 +1,6 @@
 // scoring.js — route-efficiency scoring.
 
-import { GRADES, SCORE } from './config.js';
+import { GRADES, SCORE, STARS } from './config.js';
 
 export function gradeFor(efficiency) {
   return GRADES.find((g) => efficiency >= g.min - 1e-9) ?? GRADES[GRADES.length - 1];
@@ -11,21 +11,39 @@ export function gradeFor(efficiency) {
  *   delivery points (+100 per letter, earned live during play)
  * + trip route bonuses (+150 perfect / +75 good per trip, earned live)
  * + efficiency bonus (1000 × par / steps; 1.0 = perfect route)
- * + time bonus on timed levels (5 per second left)
+ * + time-left bonus on timed levels (+10 per second left)
  * − 50 per dog bite
  */
 export function evaluateRun({
   steps, par, elapsed, timeLimit, bites,
-  deliveryScore = 0, tripBonus = 0, tripEfficiency = null, tripCount = 0,
+  deliveryScore = 0, tripBonus = 0, tripEfficiency = null, tripCount = 0, deliveries = 0,
 }) {
   const efficiency = steps > 0 ? Math.min(1, par / steps) : 1;
   const g = gradeFor(efficiency);
   const efficiencyBonus = Math.round(efficiency * SCORE.EFFICIENCY_MAX);
-  const timeBonus = timeLimit ? Math.max(0, Math.round((timeLimit - elapsed) * SCORE.TIME_BONUS_PER_SEC)) : 0;
+  const timeLeft = timeLimit ? Math.max(0, timeLimit - elapsed) : 0;
+  const timeBonus = Math.round(Math.floor(timeLeft) * SCORE.TIME_BONUS_PER_SEC);
   const bitePenalty = bites * SCORE.BITE_PENALTY;
   const score = Math.max(0, deliveryScore + tripBonus + efficiencyBonus + timeBonus - bitePenalty);
   return {
     steps, par, efficiency, grade: g.grade, gradeLabel: g.label, elapsed, bites,
+    timeLimit, timeLeft, deliveries,
     deliveryScore, tripBonus, tripEfficiency, tripCount, efficiencyBonus, timeBonus, bitePenalty, score,
   };
+}
+
+/**
+ * 1–3 stars for a finished run. Each level contributes
+ *   EFFICIENCY_WEIGHT × efficiency + (1 − EFFICIENCY_WEIGHT) × share of time left
+ * (untimed levels count as full time). The average decides the stars.
+ */
+export function starRating(results) {
+  const list = results.filter(Boolean);
+  if (!list.length) return 1;
+  const w = STARS.EFFICIENCY_WEIGHT;
+  const avg = list.reduce((sum, r) => {
+    const timeShare = r.timeLimit ? r.timeLeft / r.timeLimit : 1;
+    return sum + w * r.efficiency + (1 - w) * timeShare;
+  }, 0) / list.length;
+  return avg >= STARS.THREE ? 3 : avg >= STARS.TWO ? 2 : 1;
 }
