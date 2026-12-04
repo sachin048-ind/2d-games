@@ -31,7 +31,7 @@ python -m http.server 8000      # then open http://localhost:8000
 
 - **Step** = your centre entering a new tile (counted by `Player.stepsTaken`). Mud costs 2 steps. Cutting a corner diagonally counts the tile you cut through, so Par can never be beaten.
 - **Par** = true optimal route: Dijkstra distances + an exact solver over every way to split letters into trips (bag capacity) and order each trip. Walking the optimal route gives exactly Par.
-- **L1 Morning Round** (tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 5 letters, satchel holds 3 (two trips, Par 95), Par shown, no timer.
+- **L1 Morning Round** (guided tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 6 letters, satchel of 3, 120 s timer, no hazards. Instruction boxes advance as you complete each step: (1) move 5 tiles (warm-up, not counted), (2) press E at the Post Office for one letter, (3) deliver it to the glowing house, (4) carry 3 letters and plan the shortest order (trip efficiency shown), (5) free play. The timer is paused during steps 1–3. Par follows the same structure (1 letter, then 3, then the rest).
 - **Tiles** (level grids in `js/levels/`): 0 grass · 1 road (1.2x speed) · 2 tree/wall · 3 water · 4 bridge · 5 house · 6 house door (delivery) · 7 post office · 8 office door (pickup) · 9 mud (0.5x speed, 2 steps).
 - **L2 Storm Season** (hard): 6 letters (one urgent, first in the queue), satchel holds 3 (Par 96), river with 2 bridges, mud, 4 patrolling dogs and 3 lives (a bite costs a life, +10 steps, and sends the satchel's letters back to the office; no lives left = game over), 80 s limit, Par hidden until the end.
 - **Letters**: each level defines a queue; E takes letters front-first up to the satchel size (default 3). Envelopes are coloured like their house, and carried letters light up a matching ring on that house's door.
@@ -59,6 +59,7 @@ js/hud.js             DOM HUD, overlays, Post Office panel, Restart button wirin
 js/hazards.js         patrolling dogs
 js/trips.js           per-trip route efficiency + PERFECT/GOOD bonuses
 js/planning.js        target envelopes, Shift planning view, L1 first-trip guide
+js/tutorial.js        Level 1 step-by-step instruction boxes
 js/levels/level1.js   "Morning Round" data (tutorial)
 js/levels/level2.js   "Storm Season" data (hard)
 js/audio.js           synthesized WebAudio effects
