@@ -23,7 +23,7 @@ export const SATCHEL_CAPACITY = 3;       // letters carried at once (levels may 
 // ------------------------------------------------------------------ timers (seconds)
 export const TIMERS = Object.freeze({
   LEVEL1_LIMIT: 0,          // 0 = untimed (tutorial)
-  LEVEL2_LIMIT: 80,         // par (124 steps) is ~20s of pure walking
+  LEVEL2_LIMIT: 80,         // par (96 steps) is ~15s of pure walking
   BITE_INVULN: 1.6,         // grace period after a dog bite
   WRONG_DOOR_PENALTY: 3,    // seconds added for pressing E at the wrong house
   TOAST: 2.6,               // on-screen message duration
@@ -58,8 +58,13 @@ export const COLORS = Object.freeze({
   mailbag: '#8b5a2b',
   dog: '#8a5a33',
   officeMarker: '#ffd54a',
+  check: '#2e9e4f',          // delivered-house checkmark
+  perfect: '#ffd23f',        // trip popups
+  good: '#7ee081',
+  meh: '#f3e9d6',
   optimalRoute: 'rgba(255, 205, 40, 0.95)',
   playerRoute: 'rgba(40, 120, 255, 0.7)',
+  liveRoute: 'rgba(60, 220, 255, 0.9)',  // F4 best route for the satchel
   toastBg: 'rgba(25, 22, 18, 0.85)',
   toastInk: '#fff6e0',
   placeholderInk: '#f3e9d6',
@@ -98,6 +103,19 @@ export const SPEED_MODIFIER = Object.freeze({
 export const STEP_COST = Object.freeze({ [TILE_TYPE.MUD]: 2 });
 
 // ----------------------------------------------------------------- scoring
+// Per-trip route bonus by efficiency (optimal / actual), best tier first.
+export const TRIP_BONUS = [
+  { min: 0.95, bonus: 150, label: 'PERFECT ROUTE' },
+  { min: 0.8, bonus: 75, label: 'GOOD ROUTE' },
+];
+
+export const SCORE = Object.freeze({
+  DELIVERY: 100,            // base points per delivered letter
+  EFFICIENCY_MAX: 1000,     // × (par / steps) at level end
+  TIME_BONUS_PER_SEC: 5,    // per second left on timed levels
+  BITE_PENALTY: 50,         // per dog bite
+});
+
 // Efficiency (par / steps) thresholds, best first.
 export const GRADES = [
   { min: 1.0, grade: 'S', label: 'Perfect route!' },

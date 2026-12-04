@@ -66,7 +66,7 @@ export default {
     'Each letter matches its house colour. Stand on the <b>doorstep</b> with the matching ring and press <kbd>E</kbd> to deliver.',
     'Pressing <kbd>E</kbd> at the <b>wrong door</b> costs <b>3 seconds</b>.',
     'The river has only <b>one bridge</b>. Roads are faster to walk, but every tile costs one step.',
-    'When every letter is delivered, <b>return to the Post Office</b>.',
+    'Each delivery scores <b>+100</b> and puts a ✔ above that door. The round ends with the <b>last delivery</b>.',
     'Score = <b>Par ÷ your steps</b>. Par is the shortest possible route, so plan before you walk!',
   ],
 };

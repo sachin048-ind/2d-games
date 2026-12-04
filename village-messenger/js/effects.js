@@ -2,7 +2,7 @@
 // and screen shake. Owned by the Game; purely cosmetic (no gameplay state).
 
 import { TILE, TIMERS } from './config.js';
-import { drawToast, drawParticles } from './renderer.js';
+import { drawToast, drawParticles, drawBanner } from './renderer.js';
 
 export class Effects {
   constructor() { this.reset(); }
@@ -10,6 +10,8 @@ export class Effects {
   reset() {
     this.toast = null;      // { text, life }
     this.particles = [];
+    this.floaters = [];     // rising "+100" texts: { x, y, text, color, life }
+    this.banner = null;     // trip-result popup: { title, subtitle, color, life }
     this.shake = 0;         // seconds of shake remaining
   }
 
@@ -30,7 +32,20 @@ export class Effects {
     }
   }
 
+  /** Text that rises and fades above a tile (e.g. "+100" on delivery). */
+  floatText(tx, ty, text, color = '#ffffff') {
+    this.floaters.push({ x: tx * TILE + TILE / 2, y: ty * TILE - 6, text, color, life: 1.1, maxLife: 1.1 });
+  }
+
+  /** Large centred popup (e.g. "PERFECT ROUTE +150"); replaces any current one. */
+  popup(title, subtitle = '', color = '#ffffff', seconds = 2.2) {
+    this.banner = { title, subtitle, color, life: seconds, maxLife: seconds };
+  }
+
   update(dt) {
+    if (this.banner && (this.banner.life -= dt) <= 0) this.banner = null;
+    for (const f of this.floaters) { f.life -= dt; f.y -= 34 * dt; }
+    this.floaters = this.floaters.filter((f) => f.life > 0);
     if (this.toast && (this.toast.life -= dt) <= 0) this.toast = null;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt);
     for (const p of this.particles) {
@@ -49,9 +64,25 @@ export class Effects {
     ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
   }
 
-  drawWorld(ctx) { drawParticles(ctx, this.particles); }
+  drawWorld(ctx) {
+    drawParticles(ctx, this.particles);
+    for (const f of this.floaters) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 2);
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+  }
 
   drawScreen(ctx) {
+    if (this.banner) drawBanner(ctx, this.banner);
     if (this.toast) drawToast(ctx, this.toast.text, Math.min(1, this.toast.life * 3));
   }
 }

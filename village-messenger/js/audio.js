@@ -40,6 +40,8 @@ export const sfx = {
   bite: () => { tone(220, 0.12, { type: 'sawtooth', volume: 0.07, slideTo: 90 }); tone(300, 0.1, { type: 'square', volume: 0.05, delay: 0.12, slideTo: 120 }); },
   complete: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, { volume: 0.05, delay: i * 0.1 })),
   fail: () => [392, 330, 262].forEach((f, i) => tone(f, 0.22, { type: 'triangle', volume: 0.06, delay: i * 0.14 })),
+  perfect: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.12, { type: 'triangle', volume: 0.05, delay: 0.15 + i * 0.07 })),
+  good: () => [659, 880].forEach((f, i) => tone(f, 0.12, { type: 'triangle', volume: 0.045, delay: 0.15 + i * 0.08 })),
   tick: () => tone(1200, 0.03, { type: 'square', volume: 0.02 }),
 };
 

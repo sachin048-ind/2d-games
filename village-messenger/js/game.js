@@ -16,14 +16,15 @@
 // A "session" holds everything for one attempt at one level; restarting a
 // level simply builds a fresh session.
 
-import { CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, BITE_PENALTY_STEPS } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, TIMERS, MAX_DT, BITE_PENALTY_STEPS, SCORE } from './config.js';
 import level1 from './levels/level1.js';
 import level2 from './levels/level2.js';
 import { TileMap } from './map.js';
-import { computeOptimalRoute } from './pathfinding.js';
+import { DistanceTable, computeOptimalRoute, bestRouteLength } from './pathfinding.js';
 import { Player } from './player.js';
 import { Dog } from './hazards.js';
 import { LetterManager } from './letters.js';
+import { TripTracker } from './trips.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Effects } from './effects.js';
@@ -31,7 +32,7 @@ import { evaluateRun } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import {
-  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawDog, drawRoute,
+  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawDeliveredCheck, drawDog, drawRoute,
 } from './renderer.js';
 
 export const LEVELS = [level1, level2];
@@ -125,6 +126,8 @@ function createStates(g) {
         const r = evaluateRun({
           steps: s.steps, par: s.optimal.cost, elapsed: s.elapsed,
           timeLimit: s.level.timeLimit, bites: s.bites,
+          deliveryScore: s.deliveryPoints, tripBonus: s.trips.totalBonus,
+          tripEfficiency: s.trips.averageEfficiency, tripCount: s.trips.completed.length,
         });
         g.result = r;
 
@@ -192,8 +195,9 @@ export class Game {
     this.session = null;
     this.result = null;
 
-    // Debug overlay (F3)
+    // Debug overlays: F3 = FPS/state, F4 = optimal path
     this.debug = false;
+    this.debugPath = false;
     this.fps = 0;
     this.fpsFrames = 0;
     this.fpsTimer = 0;
@@ -249,6 +253,7 @@ export class Game {
     // Global actions, available in every state.
     if (I.wasPressed('mute')) this.toggleMute();
     if (I.wasPressed('debug')) this.debug = !this.debug;
+    if (I.wasPressed('debugPath')) this.debugPath = !this.debugPath;
 
     // Restart (R key or the HTML Restart button) works from any state.
     if (I.wasPressed('restart')) this.restart();
@@ -262,6 +267,7 @@ export class Game {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     this.state.render(ctx);
+    if (this.debugPath) this.renderPathDebug(ctx);
     if (this.debug) this.renderDebug(ctx);
   }
 
@@ -273,10 +279,14 @@ export class Game {
     const office = map.office.door;
     const mail = new LetterManager(level.letters, map, level.capacity);
     const doors = level.letters.map((def) => map.house(def.house).door);
-    const optimal = computeOptimalRoute(map, office, office, doors, mail.capacity);
+    // Distances between the Post Office door and every house door, computed
+    // once at level load and shared by Par and the F4 route overlay.
+    const distances = new DistanceTable(map);
+    const optimal = computeOptimalRoute(distances, office, doors, mail.capacity);
     if (!optimal.reachable) console.warn(`Level ${level.id}: some doorstep is unreachable`);
     const session = {
-      index, level, map, optimal,
+      index, level, map, distances, optimal,
+      liveRoute: null,            // F4 overlay cache: best route for the satchel
       staticLayer: getStaticLayer(level.id, map), // built once per level
       player: new Player(office.x, office.y),
       mail,
@@ -285,6 +295,10 @@ export class Game {
       bites: 0,
       elapsed: 0,
       wrongDoors: 0,
+      score: 0,                   // live score: deliveries + trip route bonuses
+      deliveryPoints: 0,          // +100 per delivered letter
+      trips: new TripTracker(distances, office),
+      deliveredHouses: new Map(), // houseId -> clock time it was completed (for the pop-in)
       trail: [[{ x: office.x, y: office.y }]],
       hintsShown: new Set(),
     };
@@ -295,6 +309,7 @@ export class Game {
   /** Feedback and rules driven by LetterManager events. */
   bindLetterEvents(s) {
     s.mail.onPickup((letters) => {
+      s.trips.start(s.steps, { x: s.player.tx, y: s.player.ty }); // first pickup opens a trip
       sfx.pickup();
       const urgent = letters.filter((l) => l.priority).length;
       this.fx.say(`Picked up ${letters.length} letter${letters.length > 1 ? 's' : ''}${urgent ? ` (${urgent} urgent!)` : ''}.`);
@@ -302,12 +317,16 @@ export class Game {
     });
 
     s.mail.onDeliver((letter, house) => {
+      s.score += SCORE.DELIVERY;
+      s.deliveryPoints += SCORE.DELIVERY;
+      s.trips.recordDelivery(house.door);
       sfx.deliver();
       this.fx.burst(house.door.x, house.door.y, letter.color);
+      this.fx.floatText(house.door.x, house.door.y, `+${SCORE.DELIVERY}`, letter.color);
+      // A house is "delivered" once none of its letters are left anywhere.
+      if (s.mail.isHouseComplete(house.id)) s.deliveredHouses.set(house.id, this.clock);
       const left = s.mail.letters.length - s.mail.deliveredCount;
-      this.fx.say(left
-        ? `Delivered to the ${house.name}s! ${left} letter${left > 1 ? 's' : ''} to go.`
-        : 'All letters delivered! Return to the Post Office.');
+      if (left) this.fx.say(`Delivered to the ${house.name}s! ${left} letter${left > 1 ? 's' : ''} to go.`);
     });
 
     s.mail.onWrongDoor((house) => {
@@ -412,8 +431,11 @@ export class Game {
     const s = this.session;
     if (!this.is(STATE.PLAYING) || !s.map.isOfficeDoor(s.player.tx, s.player.ty)) return;
     const result = s.mail.toggle(s.mail.undelivered[index]); // 'taken' emits pickup
-    if (result === 'returned') sfx.drop();
-    else if (result === 'full') this.satchelFull();
+    if (result === 'returned') {
+      sfx.drop();
+      // Put everything back before delivering anything: no trip happened.
+      if (!s.mail.carried.length && !s.trips.active?.doors.length) s.trips.cancel();
+    } else if (result === 'full') this.satchelFull();
   }
 
   /** E / Space: pick up at the Post Office door, deliver at a house door. */
@@ -426,7 +448,12 @@ export class Game {
       if (reason === 'full') this.satchelFull();
       else if (reason === 'empty' && !s.mail.allDelivered()) this.fx.say('No letters waiting. Deliver the ones you carry.');
     } else {
-      s.mail.deliverAt(building); // emits deliver or wrongDoor
+      const delivered = s.mail.deliverAt(building); // emits deliver or wrongDoor
+      // Satchel empty: the final trip ends here; otherwise the walk back to the
+      // office for the next batch is part of this trip (it ends on 'returned').
+      if (delivered.length && !s.mail.carried.length && !s.mail.hasWaiting()) this.finishTrip('empty');
+      // The level ends the moment the last letter in the queue is delivered.
+      if (s.mail.allDelivered()) this.changeState(STATE.LEVEL_COMPLETE);
     }
   }
 
@@ -444,7 +471,7 @@ export class Game {
     if (!building) return;
 
     if (building.isOffice) {
-      if (s.mail.allDelivered()) this.changeState(STATE.LEVEL_COMPLETE);
+      if (s.trips.active) this.finishTrip('returned');
       return;
     }
     // Delivery needs E; nudge the player when they reach a matching door.
@@ -455,6 +482,7 @@ export class Game {
     const s = this.session, p = s.player;
     s.bites++;
     s.steps += BITE_PENALTY_STEPS;
+    if (s.trips.active) this.finishTrip('bitten'); // penalty steps count against this trip
     const lost = s.mail.returnAll();
     this.fx.burst(p.tx, p.ty, '#ffffff');
     const office = s.map.office.door;
@@ -464,6 +492,22 @@ export class Game {
     this.fx.shakeScreen(0.35);
     sfx.bite();
     this.fx.say(`Woof! Bitten: +${BITE_PENALTY_STEPS} steps${lost ? `, ${lost} letter${lost > 1 ? 's' : ''} sent back to the office` : ''}.`);
+  }
+
+  /** Scores the open trip, adds its route bonus and shows the popup. */
+  finishTrip(reason) {
+    const s = this.session;
+    const trip = s.trips.end(s.steps, reason);
+    if (!trip) return;
+    s.score += trip.bonus;
+
+    const pct = Math.round(trip.efficiency * 100);
+    const avg = Math.round(s.trips.averageEfficiency * 100);
+    const color = trip.bonus >= 150 ? COLORS.perfect : trip.bonus > 0 ? COLORS.good : COLORS.meh;
+    const title = trip.bonus ? `${trip.label} +${trip.bonus}` : `ROUTE ${pct}%`;
+    this.fx.popup(title, `Trip ${trip.number}: ${trip.actual} steps (best ${trip.optimal}) · ${pct}% · avg ${avg}%`, color);
+    if (trip.bonus >= 150) sfx.perfect();
+    else if (trip.bonus > 0) sfx.good();
   }
 
   /** Shows a tutorial hint only once per session. */
@@ -496,8 +540,14 @@ export class Game {
       for (const [houseId, letter] of s.mail.carriedByHouse()) {
         drawDoorMarker(ctx, s.map.house(houseId).door, this.clock, letter.color);
       }
-      const needOffice = s.mail.allDelivered() || (s.mail.carried.length === 0 && s.mail.hasWaiting());
-      if (needOffice) drawDoorMarker(ctx, s.map.office.door, this.clock, COLORS.officeMarker);
+      if (s.mail.carried.length === 0 && s.mail.hasWaiting()) {
+        drawDoorMarker(ctx, s.map.office.door, this.clock, COLORS.officeMarker);
+      }
+    }
+
+    // Checkmark above every house whose letters are all delivered.
+    for (const [houseId, since] of s.deliveredHouses) {
+      drawDeliveredCheck(ctx, s.map.house(houseId), this.clock - since);
     }
 
     if (routes) {
@@ -512,6 +562,66 @@ export class Game {
     if (!blink) p.draw(ctx, s.mail.carried.length);
 
     this.fx.drawWorld(ctx);
+    ctx.restore();
+  }
+
+  /**
+   * Best route for the letters currently carried, from the player's tile:
+   * brute-force order over their doors (≤ 4 targets) via the distance table.
+   * With an empty satchel it is simply the way back to the Post Office.
+   * Cached until the player's tile or the satchel changes.
+   */
+  liveRoute() {
+    const s = this.session, p = s.player;
+    const doors = [...s.mail.carriedHouseIds()].map((id) => s.map.house(id).door);
+    const key = `${p.tx},${p.ty}|${doors.map((d) => `${d.x},${d.y}`).join(';')}`;
+    if (s.liveRoute?.key === key) return s.liveRoute;
+
+    const start = { x: p.tx, y: p.ty };
+    let targets = doors;
+    if (!doors.length) targets = s.mail.allDelivered() ? [] : [s.map.office.door];
+    const { length, order } = bestRouteLength(start, targets, s.distances);
+    s.liveRoute = { key, length, order, path: s.distances.pathThrough(start, order) };
+    return s.liveRoute;
+  }
+
+  /** F4 overlay: Par route (dashed gold) + live best route for the satchel (cyan, numbered). */
+  renderPathDebug(ctx) {
+    const s = this.session;
+    if (!s) return;
+    drawRoute(ctx, [s.optimal.path], { color: COLORS.optimalRoute, width: 3, dash: [6, 6], offset: -3 });
+
+    const playing = this.is(STATE.PLAYING) || this.is(STATE.PAUSED);
+    const live = playing ? this.liveRoute() : null;
+    if (live) {
+      drawRoute(ctx, [live.path], { color: COLORS.liveRoute, width: 3, offset: 3 });
+      ctx.save();
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      live.order.forEach((t, i) => {
+        const x = t.x * TILE + TILE / 2 + 3, y = t.y * TILE + TILE / 2 + 3;
+        ctx.fillStyle = COLORS.liveRoute;
+        ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#06222b';
+        ctx.fillText(String(i + 1), x, y + 0.5);
+      });
+      ctx.restore();
+    }
+
+    // Legend, bottom-left
+    const lines = [`F4 · Par ${s.optimal.cost} steps (gold, dashed)`];
+    if (live) lines.push(`Best from here: ${live.length} steps (cyan)`);
+    ctx.save();
+    ctx.font = '12px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16;
+    const h = lines.length * 16 + 8;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(6, CANVAS_H - h - 6, w, h);
+    ctx.fillStyle = '#ffffff';
+    lines.forEach((l, i) => ctx.fillText(l, 14, CANVAS_H - h - 2 + i * 16));
     ctx.restore();
   }
 

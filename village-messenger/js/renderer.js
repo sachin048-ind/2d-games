@@ -283,6 +283,32 @@ export function drawWaterShimmer(ctx, map, time) {
   ctx.restore();
 }
 
+/**
+ * Green checkmark badge above a delivered house's door (just above the
+ * number plate). `age` = seconds since delivery, used for a pop-in.
+ */
+export function drawDeliveredCheck(ctx, house, age) {
+  const cx = house.door.x * TILE + TILE / 2;
+  const cy = house.door.y * TILE - 38;
+  // Pop-in: grow to 1.2x over 0.2s, settle back to 1x by 0.35s.
+  const scale = age < 0.2 ? Math.max(0.01, (age / 0.2) * 1.2)
+    : age < 0.35 ? 1.2 - ((age - 0.2) / 0.15) * 0.2
+      : 1;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  circle(ctx, 0, 1.5, 9, 'rgba(0, 0, 0, 0.3)');
+  circle(ctx, 0, 0, 9, COLORS.check);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-4, 0); ctx.lineTo(-1, 3.5); ctx.lineTo(4.5, -3.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Pulsing ring + bouncing arrow over a doorstep. */
 export function drawDoorMarker(ctx, door, time, color) {
   const cx = door.x * TILE + TILE / 2, cy = door.y * TILE + TILE / 2;
@@ -381,6 +407,36 @@ export function drawToast(ctx, text, alpha) {
   ctx.fillStyle = COLORS.toastInk;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, CANVAS_W / 2, y + 17, w - 20);
+  ctx.restore();
+}
+
+/** Trip-result popup: pops in, holds, fades out, in the upper third of the screen. */
+export function drawBanner(ctx, b) {
+  const age = b.maxLife - b.life;
+  const scale = age < 0.15 ? 0.6 + (age / 0.15) * 0.55 : age < 0.3 ? 1.15 - ((age - 0.15) / 0.15) * 0.15 : 1;
+  const alpha = Math.min(1, b.life / 0.4);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(CANVAS_W / 2, 150);
+  ctx.scale(scale, scale);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 40px system-ui, sans-serif';
+  ctx.lineWidth = 7;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(20, 16, 12, 0.85)';
+  ctx.strokeText(b.title, 0, 0);
+  ctx.fillStyle = b.color;
+  ctx.fillText(b.title, 0, 0);
+  if (b.subtitle) {
+    ctx.font = '600 15px system-ui, sans-serif';
+    const w = ctx.measureText(b.subtitle).width + 24;
+    ctx.fillStyle = 'rgba(20, 16, 12, 0.8)';
+    roundRect(ctx, -w / 2, 26, w, 26, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fff6e0';
+    ctx.fillText(b.subtitle, 0, 39.5);
+  }
   ctx.restore();
 }
 

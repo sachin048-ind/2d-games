@@ -27,6 +27,8 @@ export class Hud {
       time: document.getElementById('hud-time'),
       timeLabel: document.getElementById('hud-time-label'),
       bites: document.getElementById('hud-bites'),
+      score: document.getElementById('hud-score'),
+      route: document.getElementById('hud-route'),
       mute: document.getElementById('hud-mute'),
     };
     this.cache = {};
@@ -78,6 +80,9 @@ export class Hud {
       this.hud.time.classList.remove('danger');
     }
     this.set('bites', this.hud.bites, String(s.bites));
+    this.set('score', this.hud.score, String(s.score));
+    const avg = s.trips.averageEfficiency;
+    this.set('route', this.hud.route, avg === null ? '—' : pct(avg));
     this.set('mute', this.hud.mute, muted ? '🔇' : '🔊');
   }
 
@@ -181,7 +186,12 @@ export class Hud {
           <tr><th>Efficiency</th><td>${pct(r.efficiency)}</td></tr>
           <tr><th>Time</th><td>${fmtTime(r.elapsed)}</td></tr>
           <tr><th>Dog bites</th><td>${r.bites}</td></tr>
-          ${r.timeBonus ? `<tr><th>Time bonus</th><td>+${r.timeBonus}</td></tr>` : ''}
+          ${r.tripCount ? `<tr><th>Avg trip efficiency</th><td>${pct(r.tripEfficiency)} (${r.tripCount} trip${r.tripCount > 1 ? 's' : ''})</td></tr>` : ''}
+          <tr class="sub"><th>Deliveries</th><td>+${r.deliveryScore}</td></tr>
+          ${r.tripBonus ? `<tr class="sub"><th>Route bonuses</th><td>+${r.tripBonus}</td></tr>` : ''}
+          <tr class="sub"><th>Efficiency bonus</th><td>+${r.efficiencyBonus}</td></tr>
+          ${r.timeBonus ? `<tr class="sub"><th>Time bonus</th><td>+${r.timeBonus}</td></tr>` : ''}
+          ${r.bites ? `<tr class="sub"><th>Bite penalty</th><td>−${r.bitePenalty}</td></tr>` : ''}
           <tr class="total"><th>Score</th><td>${r.score}</td></tr>
         </table>
         <p class="legend"><span class="sw optimal"></span>Optimal route <span class="sw yours"></span>Your route</p>

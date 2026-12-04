@@ -24,15 +24,18 @@ python -m http.server 8000      # then open http://localhost:8000
 | R | Restart level |
 | M | Mute |
 | F3 | Debug overlay (FPS, frame time, state) |
+| F4 | Route overlay: Par path + best order for your satchel |
 
 ## Rules
 
 - **Step** = your centre entering a new tile (counted by `Player.stepsTaken`). Mud costs 2 steps. Cutting a corner diagonally counts the tile you cut through, so Par can never be beaten.
 - **Par** = true optimal route: Dijkstra distances + an exact solver over every way to split letters into trips (bag capacity) and order each trip. Walking the optimal route gives exactly Par.
-- **L1 Morning Round** (tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 5 letters, satchel holds 3 (two trips, Par 124), Par shown, no timer.
+- **L1 Morning Round** (tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 5 letters, satchel holds 3 (two trips, Par 95), Par shown, no timer.
 - **Tiles** (level grids in `js/levels/`): 0 grass · 1 road (1.2x speed) · 2 tree/wall · 3 water · 4 bridge · 5 house · 6 house door (delivery) · 7 post office · 8 office door (pickup) · 9 mud (0.5x speed, 2 steps).
-- **L2 Storm Season** (hard): 6 letters (one urgent, first in the queue), satchel holds 3 (Par 124), river with 2 bridges, mud, 4 patrolling dogs (bite = +10 steps and the bag's letters go back to the office), 80 s limit, Par hidden until the end.
+- **L2 Storm Season** (hard): 6 letters (one urgent, first in the queue), satchel holds 3 (Par 96), river with 2 bridges, mud, 4 patrolling dogs (bite = +10 steps and the bag's letters go back to the office), 80 s limit, Par hidden until the end.
 - **Letters**: each level defines a queue; E takes letters front-first up to the satchel size (default 3). Envelopes are coloured like their house, and carried letters light up a matching ring on that house's door.
+- **Delivery**: stand on a house door and press E with a letter for it: +100 points, a ✔ appears above the door once all its letters are in. The level ends on the **last delivery** (Par therefore ends at the last door too). Final score = deliveries + route bonuses + 1000 × efficiency + time bonus − 50 per bite.
+- **Trips**: a trip runs from a pickup until the satchel is empty on the last trip, or until you are back at the Post Office (walking back is part of a multi-trip route). Trip efficiency = best route for the letters you delivered (`bestRouteLength`) ÷ your steps: ≥ 95% → **PERFECT ROUTE +150**, ≥ 80% → **GOOD ROUTE +75**. The HUD shows the running average ("Avg route").
 - Grades: S = 100%, A ≥ 90%, B ≥ 80%, C ≥ 65%, else D. The results screen overlays your route on the optimal one.
 
 ## Project structure
@@ -50,6 +53,7 @@ js/letters.js         MailBag (letter states, capacity)
 js/pathfinding.js     Dijkstra + optimal multi-trip route solver (Par)
 js/hud.js             DOM HUD, overlays, Post Office panel, Restart button wiring
 js/hazards.js         patrolling dogs
+js/trips.js           per-trip route efficiency + PERFECT/GOOD bonuses
 js/levels/level1.js   "Morning Round" data (tutorial)
 js/levels/level2.js   "Storm Season" data (hard)
 js/audio.js           synthesized WebAudio effects

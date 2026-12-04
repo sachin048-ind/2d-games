@@ -61,6 +61,10 @@ export class LetterManager {
   get isFull() { return this.carried.length >= this.capacity; }
   allDelivered() { return this.letters.every((l) => l.state === 'delivered'); }
   hasWaiting() { return this.queue.length > 0; }
+  /** True when every letter addressed to houseId has been delivered. */
+  isHouseComplete(houseId) {
+    return this.letters.every((l) => l.targetHouseId !== houseId || l.state === 'delivered');
+  }
   carriedHouseIds() { return new Set(this.carried.map((l) => l.targetHouseId)); }
 
   /** First carried letter for each target house (for colour-matched door markers). */

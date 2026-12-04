@@ -25,6 +25,7 @@ export const KEY_BINDINGS = Object.freeze({
   quit: ['KeyQ'],                   // quit to menu from the pause screen
   mute: ['KeyM'],
   debug: ['F3'],                    // FPS overlay
+  debugPath: ['F4'],                // optimal-path overlay
   // Letter slots at the Post Office counter
   ...Object.fromEntries(
     Array.from({ length: 9 }, (_, i) => [`slot${i + 1}`, [`Digit${i + 1}`, `Numpad${i + 1}`]]),
@@ -34,8 +35,8 @@ export const KEY_BINDINGS = Object.freeze({
 export const MOVE_ACTIONS = ['up', 'down', 'left', 'right'];
 
 // Keys whose browser default must be suppressed:
-// arrows/space scroll the page, F3 opens "find next".
-const PREVENT_DEFAULT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'F3']);
+// arrows/space scroll the page, F3 opens "find next", F4 can focus the address bar.
+const PREVENT_DEFAULT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'F3', 'F4']);
 
 export class Input {
   constructor(target = window) {

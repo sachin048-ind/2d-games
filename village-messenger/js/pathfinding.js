@@ -1,10 +1,19 @@
-// pathfinding.js — shortest paths (Dijkstra) and the optimal delivery route.
+// pathfinding.js — grid shortest paths, the distance table and route solvers.
 //
-// The optimal route ("Par") is the cheapest way to:
-//   start -> Post Office, then a series of trips Office -> doors -> Office,
-//   each trip carrying at most `capacity` letters, until all are delivered.
-// It uses exactly the same step costs as the player (mud = 2), so the
-// player can match Par but never beat it.
+// Step costs match the player exactly: entering a tile costs map.stepCost()
+// (1, or 2 for mud). Because every step costs at least 1, the Manhattan
+// distance never overestimates, so it is an admissible A* heuristic.
+//
+//   shortestPath(start, goal, map)   A* → array of tiles (start..goal), [] if unreachable
+//   distance(start, goal, map)       A* → step cost, Infinity if unreachable
+//   DistanceTable                    built once per level: Dijkstra from the
+//                                    Post Office door and every house door
+//   bestRouteLength(start, targets, table)
+//                                    brute-force best visiting order (≤ 4 targets, ≤ 24 orders)
+//   computeOptimalRoute(...)         "Par": exact multi-trip solver (satchel capacity),
+//                                    built on the same distance table
+//
+// Tiles are { x, y } (x = col, y = row).
 
 import { DIRS } from './config.js';
 
@@ -86,6 +95,114 @@ export function tracePath(map, field, tx, ty) {
   return out.reverse();
 }
 
+const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** A* search; returns { path, cost }. */
+function aStar(start, goal, map) {
+  const n = map.cols * map.rows;
+  const g = new Float64Array(n).fill(Infinity);
+  const prev = new Int32Array(n).fill(-1);
+  const closed = new Uint8Array(n);
+  const s = map.index(start.x, start.y), t = map.index(goal.x, goal.y);
+  if (!map.isWalkable(goal.x, goal.y)) return { path: [], cost: Infinity };
+
+  const heap = new MinHeap();
+  g[s] = 0;
+  heap.push(manhattan(start, goal), s);
+  while (heap.size) {
+    const { value: u } = heap.pop();
+    if (closed[u]) continue;
+    closed[u] = 1;
+    if (u === t) break;
+    const ux = u % map.cols, uy = (u / map.cols) | 0;
+    for (const { dx, dy } of NEIGHBOURS) {
+      const nx = ux + dx, ny = uy + dy;
+      if (!map.isWalkable(nx, ny)) continue;
+      const v = map.index(nx, ny);
+      const ng = g[u] + map.stepCost(nx, ny);
+      if (ng < g[v]) {
+        g[v] = ng;
+        prev[v] = u;
+        heap.push(ng + Math.abs(nx - goal.x) + Math.abs(ny - goal.y), v);
+      }
+    }
+  }
+  if (g[t] === Infinity) return { path: [], cost: Infinity };
+  const path = [];
+  for (let i = t; i !== -1; i = prev[i]) path.push({ x: i % map.cols, y: (i / map.cols) | 0 });
+  return { path: path.reverse(), cost: g[t] };
+}
+
+/** Shortest tile path from start to goal (inclusive), or [] if unreachable. */
+export function shortestPath(start, goal, map) { return aStar(start, goal, map).path; }
+
+/** Step cost of the shortest path from start to goal (Infinity if unreachable). */
+export function distance(start, goal, map) { return aStar(start, goal, map).cost; }
+
+const keyOf = (p) => `${p.x},${p.y}`;
+const EXTRA_FIELD_CACHE = 4; // on-demand fields kept for non-door starts (e.g. the player)
+
+/**
+ * All-pairs distances between the level's important points: the Post Office
+ * door and every house door. One Dijkstra run per point at level load; any
+ * distance/path FROM one of these points is then a table lookup.
+ */
+export class DistanceTable {
+  constructor(map) {
+    this.map = map;
+    this.points = [map.office.door, ...map.houses.map((h) => h.door)];
+    this.fields = new Map(this.points.map((p) => [keyOf(p), dijkstra(map, p.x, p.y)]));
+    this.extra = new Map();
+    // matrix[i][j] = steps from points[i] to points[j]
+    this.matrix = this.points.map((a) => this.points.map((b) => this.dist(a, b)));
+  }
+
+  /** Dijkstra field from p: precomputed for doors, cached on demand otherwise. */
+  field(p) {
+    const k = keyOf(p);
+    const known = this.fields.get(k) ?? this.extra.get(k);
+    if (known) return known;
+    const f = dijkstra(this.map, p.x, p.y);
+    this.extra.set(k, f);
+    if (this.extra.size > EXTRA_FIELD_CACHE) this.extra.delete(this.extra.keys().next().value);
+    return f;
+  }
+
+  dist(a, b) { return this.field(a).dist[this.map.index(b.x, b.y)]; }
+  path(a, b) { return tracePath(this.map, this.field(a), b.x, b.y); }
+
+  /** Concatenated tile path start -> stops[0] -> stops[1] -> ... */
+  pathThrough(start, stops) {
+    const out = [start];
+    let at = start;
+    for (const stop of stops) { out.push(...this.path(at, stop).slice(1)); at = stop; }
+    return out;
+  }
+}
+
+export const MAX_BRUTE_TARGETS = 4; // 4! = 24 orders
+
+/**
+ * Best order to visit every target from start. Brute force over all
+ * permutations using the distance table.
+ * @param options.end  optional {x,y} to finish at after the last target
+ *                     (e.g. back at the Post Office); open route by default
+ * @returns { length, order } — order is the targets array reordered
+ */
+export function bestRouteLength(start, targets, table, { end = null } = {}) {
+  if (targets.length > MAX_BRUTE_TARGETS) {
+    throw new RangeError(`bestRouteLength: at most ${MAX_BRUTE_TARGETS} targets (got ${targets.length})`);
+  }
+  let best = { length: Infinity, order: [] };
+  for (const order of permutations(targets)) {
+    let length = 0, at = start;
+    for (const t of order) { length += table.dist(at, t); at = t; }
+    if (end) length += table.dist(at, end);
+    if (length < best.length) best = { length, order };
+  }
+  return best;
+}
+
 function* permutations(arr) {
   if (arr.length <= 1) { yield arr.slice(); return; }
   for (let i = 0; i < arr.length; i++) {
@@ -101,66 +218,81 @@ function bitsOf(mask) {
 }
 
 /**
- * @param map        TileMap
+ * "Par": the cheapest way to deliver every letter, given the satchel size.
+ * Exact: tries every way to split letters into trips (≤ capacity each) and
+ * every order within a trip, using the distance table for all lookups.
+ *
+ * @param table      DistanceTable for the level
  * @param start      {x,y} player spawn
- * @param office     {x,y} Post Office doorstep
  * @param doors      [{x,y}] doorstep per letter (duplicates allowed)
  * @param capacity   max letters per trip
- * @returns {cost, trips, path, reachable}
+ * @param options.returnToOffice  false (default): the level ends on the last
+ *                   delivery, so the final trip does not walk back
+ * @returns {cost, trips, path, reachable}  trips are in walking order
  */
-export function computeOptimalRoute(map, start, office, doors, capacity) {
+export function computeOptimalRoute(table, start, doors, capacity, { returnToOffice = false } = {}) {
+  const { map } = table;
+  const office = map.office.door;
   const points = [office, ...doors];
-  const fields = points.map((p) => dijkstra(map, p.x, p.y));
-  const d = (i, j) => fields[i].dist[map.index(points[j].x, points[j].y)];
-  const startField = dijkstra(map, start.x, start.y);
-  const startCost = startField.dist[map.index(office.x, office.y)];
+  const d = (i, j) => table.dist(points[i], points[j]);
+  const startCost = table.dist(start, office);
 
   const n = doors.length;
   const full = (1 << n) - 1;
 
-  // Cheapest closed tour Office -> letters in mask -> Office, per subset.
-  const tripCost = new Array(full + 1).fill(Infinity);
-  const tripSeq = new Array(full + 1).fill(null);
+  // Per subset of letters (at most `capacity`), the cheapest visiting order:
+  //   closed[m] — Office -> letters -> back to Office (an intermediate trip)
+  //   open[m]   — Office -> letters, ending at the last door (the final trip)
+  const closed = new Array(full + 1).fill(Infinity), closedSeq = new Array(full + 1).fill(null);
+  const open = new Array(full + 1).fill(Infinity), openSeq = new Array(full + 1).fill(null);
   for (let m = 1; m <= full; m++) {
     const members = bitsOf(m);
     if (members.length > capacity) continue;
     for (const perm of permutations(members)) {
       let c = 0, at = 0;
       for (const L of perm) { c += d(at, L + 1); at = L + 1; }
+      if (c < open[m]) { open[m] = c; openSeq[m] = perm; }
       c += d(at, 0);
-      if (c < tripCost[m]) { tripCost[m] = c; tripSeq[m] = perm; }
+      if (c < closed[m]) { closed[m] = c; closedSeq[m] = perm; }
     }
   }
 
-  // Partition DP: best[mask] = cheapest set of trips delivering exactly mask.
+  // Partition DP over closed trips: best[mask] = cheapest round trips delivering mask.
   const best = new Array(full + 1).fill(Infinity);
   const choice = new Array(full + 1).fill(0);
   best[0] = 0;
   for (let m = 1; m <= full; m++) {
     const low = m & -m; // every trip set must contain the lowest letter once
     for (let s = m; s; s = (s - 1) & m) {
-      if (!(s & low) || tripCost[s] === Infinity) continue;
-      const c = best[m ^ s] + tripCost[s];
+      if (!(s & low) || closed[s] === Infinity) continue;
+      const c = best[m ^ s] + closed[s];
       if (c < best[m]) { best[m] = c; choice[m] = s; }
     }
   }
 
-  const cost = startCost + best[full];
+  // Pick the final trip: open (ends at a door) unless we must return.
+  let total = best[full], last = 0;
+  if (!returnToOffice && full) {
+    total = Infinity;
+    for (let s = full; s; s = (s - 1) & full) {
+      const c = best[full ^ s] + open[s];
+      if (c < total) { total = c; last = s; }
+    }
+  }
+
+  const cost = startCost + total;
   if (!Number.isFinite(cost)) return { cost: Infinity, trips: [], path: [], reachable: false };
 
   const trips = [];
-  for (let m = full; m; m ^= choice[m]) trips.push(tripSeq[choice[m]]);
+  for (let m = full ^ last; m; m ^= choice[m]) trips.push({ seq: closedSeq[choice[m]], back: true });
+  if (last) trips.push({ seq: openSeq[last], back: false });
 
   // Expand into a tile path for the results-screen overlay.
-  const path = tracePath(map, startField, office.x, office.y);
-  const append = (seg) => path.push(...seg.slice(1));
-  for (const trip of trips) {
-    let at = 0;
-    for (const L of trip) {
-      append(tracePath(map, fields[at], points[L + 1].x, points[L + 1].y));
-      at = L + 1;
-    }
-    append(tracePath(map, fields[at], office.x, office.y));
+  let path = table.path(start, office);
+  for (const { seq, back } of trips) {
+    const stops = seq.map((L) => points[L + 1]);
+    if (back) stops.push(office);
+    path = path.concat(table.pathThrough(office, stops).slice(1));
   }
-  return { cost, trips, path, reachable: true };
+  return { cost, trips: trips.map((t) => t.seq), path, reachable: true };
 }
