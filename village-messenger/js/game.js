@@ -25,6 +25,7 @@ import { Player } from './player.js';
 import { Dog } from './hazards.js';
 import { LetterManager } from './letters.js';
 import { TripTracker } from './trips.js';
+import { Tutorial, drawTutorialBox } from './tutorial.js';
 import { Input } from './input.js';
 import { Hud, buildHudView, drawTopBar, TOP_BAR_H } from './hud.js';
 import {
@@ -105,6 +106,7 @@ function createStates(g) {
         g.renderWorld(ctx, { markers: true });
         // Hold SHIFT: planning view (the timer keeps running in update).
         if (g.session.planning) drawPlanningView(ctx, buildPlanningView(g.session), g.clock);
+        if (g.session.tutorial) drawTutorialBox(ctx, g.session.tutorial.view(g.session));
         g.fx.drawScreen(ctx);
       },
       exit() {
@@ -124,7 +126,10 @@ function createStates(g) {
         if (I.wasPressed('pause', 'back')) g.changeState(STATE.PLAYING);
         else if (I.wasPressed('quit')) g.changeState(STATE.MENU);
       },
-      render(ctx) { g.renderWorld(ctx, { markers: true }); },
+      render(ctx) {
+        g.renderWorld(ctx, { markers: true });
+        if (g.session.tutorial) drawTutorialBox(ctx, g.session.tutorial.view(g.session));
+      },
       exit() { g.hud.hide(); },
     },
 
@@ -289,17 +294,18 @@ export class Game {
     const map = new TileMap(level.grid, level.houses);
     const office = map.office.door;
     const mail = new LetterManager(level.letters, map, level.capacity);
-    const doors = level.letters.map((def) => map.house(def.house).door);
     // Distances between the Post Office door and every house door, computed
     // once at level load and shared by Par and the F4 route overlay.
     const distances = new DistanceTable(map);
-    const optimal = computeOptimalRoute(distances, office, doors, mail.capacity);
+    const tutorial = level.guidedTutorial ? new Tutorial() : null;
+    const optimal = this.computePar({ level, map, distances, mail, tutorial }, office);
     if (!optimal.reachable) console.warn(`Level ${level.id}: some doorstep is unreachable`);
     const session = {
       index, level, map, distances, optimal,
       liveRoute: null,            // F4 overlay cache: best route for the satchel
       firstTripGuide: null,       // Level 1 teaching path cache (planning.js)
       planning: false,            // SHIFT planning view active
+      tutorial,                   // Level 1 step-by-step tutorial (or null)
       staticLayer: getStaticLayer(level.id, map), // built once per level
       player: new Player(office.x, office.y),
       mail,
@@ -320,10 +326,24 @@ export class Game {
     return session;
   }
 
+  /**
+   * Par from `start`: the optimal multi-trip route for every letter. Level 1's
+   * guided tutorial fixes the first two trips (one handed-out letter, then a
+   * full satchel of 3), so Par is the best route that follows those steps.
+   */
+  computePar({ level, map, distances, mail, tutorial }, start) {
+    const doors = level.letters.map((def) => map.house(def.house).door);
+    return computeOptimalRoute(distances, start, doors, mail.capacity, {
+      firstTrip: tutorial ? [mail.letters[0].id] : [],
+      secondTripSize: tutorial ? mail.capacity : 0,
+    });
+  }
+
   /** Feedback and rules driven by LetterManager events. */
   bindLetterEvents(s) {
     s.mail.onPickup((letters) => {
       s.trips.start(s.steps, { x: s.player.tx, y: s.player.ty }); // first pickup opens a trip
+      s.tutorial?.onPickup();
       sfx.pickup();
       const urgent = letters.filter((l) => l.priority).length;
       this.fx.say(`Picked up ${letters.length} letter${letters.length > 1 ? 's' : ''}${urgent ? ` (${urgent} urgent!)` : ''}.`);
@@ -334,6 +354,7 @@ export class Game {
       s.score += SCORE.DELIVERY;
       s.deliveryPoints += SCORE.DELIVERY;
       s.trips.recordDelivery(house.door);
+      s.tutorial?.onDeliver();
       sfx.deliver();
       this.fx.burst(house.door.x, house.door.y, letter.color);
       this.fx.floatText(house.door.x, house.door.y, `+${SCORE.DELIVERY}`, letter.color);
@@ -408,8 +429,11 @@ export class Game {
     // Planning view is shown while SHIFT is held; nothing is paused.
     s.planning = I.isDown('plan');
 
+    // Tutorial steps 1–3 freeze the clock.
+    s.tutorial?.update(dt);
+
     // Timer
-    s.elapsed += dt;
+    if (!s.tutorial?.pausesTimer) s.elapsed += dt;
     const limit = s.level.timeLimit;
     if (limit) {
       const left = limit - s.elapsed;
@@ -430,7 +454,13 @@ export class Game {
       y: (I.isDown('down') ? 1 : 0) - (I.isDown('up') ? 1 : 0),
     };
     for (const tile of p.update(dt, move, s.map)) {
-      s.steps += tile.cost;
+      // Tutorial step 1 is a warm-up: those tiles don't count. When it ends,
+      // Par and the route trail restart from where the player stands.
+      if (!s.tutorial?.inWarmup) s.steps += tile.cost;
+      if (s.tutorial?.onTileEntered()) {
+        s.optimal = this.computePar(s, tile);
+        s.trail = [[{ x: tile.x, y: tile.y }]];
+      }
       if (tile.cost > 1) sfx.mud(); else sfx.step();
       this.onEnterTile(tile);
       if (!this.is(STATE.PLAYING)) return;
@@ -448,6 +478,10 @@ export class Game {
   toggleLetter(index) {
     const s = this.session;
     if (!this.is(STATE.PLAYING) || !s.map.isOfficeDoor(s.player.tx, s.player.ty)) return;
+    if (s.tutorial && !s.tutorial.allowsLetterChoice) {
+      this.fx.say('Use E for now: choosing letters with number keys unlocks in step 4.');
+      return;
+    }
     const result = s.mail.toggle(s.mail.undelivered[index]); // 'taken' emits pickup
     if (result === 'returned') {
       sfx.drop();
@@ -462,8 +496,10 @@ export class Game {
     const building = s.map.buildingAtDoor(p.tx, p.ty);
     if (!building) return;
     if (building.isOffice) {
-      const { reason } = s.mail.pickUp();
-      if (reason === 'full') this.satchelFull();
+      const limit = s.tutorial?.pickupLimit;
+      const { reason } = s.mail.pickUp(limit ?? undefined);
+      if (reason === 'full' && limit) this.fx.say('One letter for now: deliver it first.');
+      else if (reason === 'full') this.satchelFull();
       else if (reason === 'empty' && !s.mail.allDelivered()) this.fx.say('No letters waiting. Deliver the ones you carry.');
     } else {
       const delivered = s.mail.deliverAt(building); // emits deliver or wrongDoor
@@ -527,6 +563,7 @@ export class Game {
     const trip = s.trips.end(s.steps, reason);
     if (!trip) return;
     s.score += trip.bonus;
+    s.tutorial?.onTripEnd(trip);
     if (trip.bonus) this.fx.floatText(s.player.tx, s.player.ty, `+${trip.bonus}`, COLORS.perfect);
 
     const pct = Math.round(trip.efficiency * 100);
@@ -541,6 +578,7 @@ export class Game {
   /** Shows a tutorial hint only once per session. */
   hint(id, text) {
     const s = this.session;
+    if (s.tutorial) return; // the tutorial boxes give the guidance instead
     if (s.hintsShown.has(id)) return;
     s.hintsShown.add(id);
     this.fx.say(text, TIMERS.HINT);

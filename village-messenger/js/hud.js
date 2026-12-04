@@ -47,7 +47,7 @@ export function buildHudView(s, clock) {
     level: `L${level.id} · ${level.name}`,
     score: String(s.score),
     timer: {
-      label: timed ? 'TIME LEFT' : 'TIME',
+      label: s.tutorial?.pausesTimer ? 'TIME · PAUSED' : timed ? 'TIME LEFT' : 'TIME',
       text: mmss(seconds),
       danger,
       pulse: danger ? (Math.sin(clock * 9) + 1) / 2 : 0,   // 0..1

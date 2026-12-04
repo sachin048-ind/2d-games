@@ -22,6 +22,7 @@ export default {
   timeLimit: TIMERS.LEVEL1_LIMIT,
   showPar: true,
   tutorial: true,
+  guidedTutorial: true, // step-by-step instruction boxes (tutorial.js)
   teachFirstTrip: true, // faint optimal path for the first trip
   grid: gridFromStrings([
     '222222222222222222222222222222', // 0
@@ -53,22 +54,22 @@ export default {
     { id: 5, name: 'Thatcher', color: '#16a085', door: [25, 17] },
   ],
   // Letter queue, picked up front-first with E at the Post Office door.
+  //  step 2–3: E hands out the first letter alone (No.3 Fletcher, close by)
+  //  step 4:   E hands out the next three (houses 1, 2, 3). Queue order
+  //            1>2>3 wastes 18 steps; the best order is 2>1>3
+  //  step 5:   the last two go south over the bridge (houses 4 and 5)
   letters: [
     { house: 3 },
     { house: 1 },
     { house: 2 },
-    { house: 5 },
+    { house: 3 },
     { house: 4 },
+    { house: 5 },
   ],
   dogs: [],
   intro: [
-    'Welcome, new messenger! You start on the <b>Post Office</b> doorstep.',
-    'Press <kbd>E</kbd> at the door to take letters from the queue. Your satchel holds <b>3</b>, so you will need two trips.',
-    'Each letter matches its house colour. Stand on the <b>doorstep</b> with the matching ring and press <kbd>E</kbd> to deliver.',
-    'Pressing <kbd>E</kbd> at the <b>wrong door</b> costs <b>3 seconds</b>.',
-    'A faint dotted path shows the best route for your <b>first trip</b>. After that, hold <kbd>Shift</kbd> to plan (the clock keeps running).',
-    'The river has only <b>one bridge</b>. Roads are faster to walk, but every tile costs one step.',
-    'Each delivery scores <b>+100</b> and puts a ✔ above that door. The round ends with the <b>last delivery</b>.',
+    'Welcome, new messenger! Instruction boxes at the bottom of the screen guide you step by step.',
+    'There are <b>6 letters</b> and <b>120 seconds</b>. The clock stays <b>paused</b> during the first three steps.',
     'Score = <b>Par ÷ your steps</b>. Par is the shortest possible route, so plan before you walk!',
   ],
 };

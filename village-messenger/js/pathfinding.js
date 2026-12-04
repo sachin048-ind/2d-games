@@ -228,9 +228,11 @@ function bitsOf(mask) {
  * @param capacity   max letters per trip
  * @param options.returnToOffice  false (default): the level ends on the last
  *                   delivery, so the final trip does not walk back
+ * @param options.firstTrip  letter indices that must form the first trip
+ * @param options.secondTripSize  if set, the next trip carries exactly this many letters
  * @returns {cost, trips, path, reachable}  trips are in walking order
  */
-export function computeOptimalRoute(table, start, doors, capacity, { returnToOffice = false } = {}) {
+export function computeOptimalRoute(table, start, doors, capacity, { returnToOffice = false, firstTrip = [], secondTripSize = 0 } = {}) {
   const { map } = table;
   const office = map.office.door;
   const points = [office, ...doors];
@@ -271,21 +273,55 @@ export function computeOptimalRoute(table, start, doors, capacity, { returnToOff
   }
 
   // Pick the final trip: open (ends at a door) unless we must return.
-  let total = best[full], last = 0;
-  if (!returnToOffice && full) {
-    total = Infinity;
-    for (let s = full; s; s = (s - 1) & full) {
-      const c = best[full ^ s] + open[s];
+  // Cheapest way to finish `mask` from the office: round trips, then a final
+  // open trip (or all round trips when we must return). Returns { total, last }.
+  const finish = (mask) => {
+    if (!mask) return { total: 0, last: 0 };
+    if (returnToOffice) return { total: best[mask], last: 0 };
+    let total = Infinity, last = 0;
+    for (let s = mask; s; s = (s - 1) & mask) {
+      const c = best[mask ^ s] + open[s];
       if (c < total) { total = c; last = s; }
+    }
+    return { total, last };
+  };
+  const popcount = (m) => bitsOf(m).length;
+
+  // Optional fixed leading trips (Level 1 tutorial): first the given letters,
+  // then a trip of exactly `secondTripSize` letters of the player's choice.
+  const forced = firstTrip.reduce((m, i) => m | (1 << i), 0);
+  const lead = [];                 // [{ mask, back }]
+  let rest = full & ~forced;
+  let leadCost = 0;
+  if (forced) {
+    const back = !!rest || returnToOffice;
+    leadCost += back ? closed[forced] : open[forced];
+    lead.push({ mask: forced, back });
+  }
+  let tail = finish(rest);
+  if (secondTripSize && popcount(rest) >= secondTripSize) {
+    let bestSecond = null;
+    for (let s = rest; s; s = (s - 1) & rest) {
+      if (popcount(s) !== secondTripSize) continue;
+      const after = rest & ~s;
+      const back = !!after || returnToOffice;
+      const c = (back ? closed[s] : open[s]) + finish(after).total;
+      if (!bestSecond || c < bestSecond.c) bestSecond = { c, s, back, after };
+    }
+    if (bestSecond) {
+      leadCost += bestSecond.back ? closed[bestSecond.s] : open[bestSecond.s];
+      lead.push({ mask: bestSecond.s, back: bestSecond.back });
+      rest = bestSecond.after;
+      tail = finish(rest);
     }
   }
 
-  const cost = startCost + total;
+  const cost = startCost + leadCost + tail.total;
   if (!Number.isFinite(cost)) return { cost: Infinity, trips: [], path: [], reachable: false };
 
-  const trips = [];
-  for (let m = full ^ last; m; m ^= choice[m]) trips.push({ seq: closedSeq[choice[m]], back: true });
-  if (last) trips.push({ seq: openSeq[last], back: false });
+  const trips = lead.map(({ mask, back }) => ({ seq: (back ? closedSeq : openSeq)[mask], back }));
+  for (let m = rest ^ tail.last; m; m ^= choice[m]) trips.push({ seq: closedSeq[choice[m]], back: true });
+  if (tail.last) trips.push({ seq: openSeq[tail.last], back: false });
 
   // Expand into a tile path for the results-screen overlay.
   let path = table.path(start, office);

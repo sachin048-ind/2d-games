@@ -78,15 +78,16 @@ export class LetterManager {
 
   /**
    * E at the Post Office door: take letters from the front of the queue until
-   * the satchel is full. Returns { taken, reason } where reason is
-   * 'full' | 'empty' | null.
+   * the satchel holds `limit` (default: full capacity). Returns
+   * { taken, reason } where reason is 'full' | 'empty' | null.
    */
-  pickUp() {
-    if (this.isFull) return { taken: [], reason: 'full' };
+  pickUp(limit = this.capacity) {
+    const max = Math.min(limit, this.capacity);
+    if (this.carried.length >= max) return { taken: [], reason: 'full' };
     if (!this.hasWaiting()) return { taken: [], reason: 'empty' };
     const taken = [];
     for (const l of this.queue) {
-      if (this.carried.length >= this.capacity) break;
+      if (this.carried.length >= max) break;
       l.state = 'carried';
       taken.push(l);
     }

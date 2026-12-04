@@ -22,7 +22,7 @@ export const SATCHEL_CAPACITY = 3;       // letters carried at once (levels may 
 
 // ------------------------------------------------------------------ timers (seconds)
 export const TIMERS = Object.freeze({
-  LEVEL1_LIMIT: 0,          // 0 = untimed (tutorial)
+  LEVEL1_LIMIT: 120,        // tutorial; frozen during guided steps 1–3
   LEVEL2_LIMIT: 80,         // par (96 steps) is ~15s of pure walking
   BITE_INVULN: 1.6,         // grace period after a dog bite
   WRONG_DOOR_PENALTY: 3,    // seconds added for pressing E at the wrong house
