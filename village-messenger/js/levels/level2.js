@@ -1,6 +1,12 @@
-// level2.js — "Storm Season" (hard). Same data format as level1.js.
+// level2.js — "Storm Season" (hard). Same tile codes as level1.js.
+//
+// Layout notes:
+//  - The flooded river splits the village; bridges at cols 7 and 22 only.
+//  - Mud (9) costs 2 steps per tile and halves walking speed.
+//  - Four dogs patrol fixed rails (tile waypoints, walked back and forth).
 
 import { TIMERS } from '../config.js';
+import { gridFromStrings } from '../map.js';
 
 export default {
   id: 2,
@@ -10,30 +16,38 @@ export default {
   timeLimit: TIMERS.LEVEL2_LIMIT,
   showPar: false,
   tutorial: false,
-  postOffice: { x: 13, y: 2, w: 4, h: 3 },
+  grid: gridFromStrings([
+    '222222222222222222222222222222', // 0
+    '200000000000000000000000000002', // 1
+    '205550000022077770220000055502', // 2   House 1 · Post Office · House 2
+    '205550000022077770220000055502', // 3
+    '200600000000077770000000006002', // 4
+    '211111111111111811111111111112', // 5   main road, Post Office door
+    '200000015550000000055510999002', // 6   House 6 · House 7 · mud
+    '209990015550222222055510999002', // 7
+    '209990010600000000006010999002', // 8
+    '200000010000000000000010000002', // 9
+    '233333343333333333333343333332', // 10  river, bridges at cols 7 and 22
+    '233333343333333333333343333332', // 11
+    '222000010099999999900010000222', // 12  mud field
+    '222000010099999999900010000222', // 13
+    '222555010220055500220010555002', // 14  House 3 · House 4 · House 5
+    '200555010220055500220010555002', // 15
+    '200060010220006000220010060002', // 16
+    '201111111111111111111111111102', // 17  south road (dog patrol)
+    '200000000000000000000000000002', // 18
+    '222222222222222222222222222222', // 19
+  ]),
   houses: [
-    { id: 1, name: 'Baker', x: 2, y: 2, w: 3, h: 2, color: '#c0504d' },
-    { id: 2, name: 'Miller', x: 25, y: 2, w: 3, h: 2, color: '#4f81bd' },
-    { id: 3, name: 'Fletcher', x: 3, y: 14, w: 3, h: 2, color: '#9b59b6' },
-    { id: 4, name: 'Cooper', x: 13, y: 14, w: 3, h: 2, color: '#e67e22' },
-    { id: 5, name: 'Thatcher', x: 24, y: 14, w: 3, h: 2, color: '#16a085' },
-    { id: 6, name: 'Weaver', x: 8, y: 6, w: 3, h: 2, color: '#7f8c8d' },
-    { id: 7, name: 'Smith', x: 19, y: 6, w: 3, h: 2, color: '#d4ac0d' },
+    { id: 1, name: 'Baker', color: '#c0504d', door: [3, 4] },
+    { id: 2, name: 'Miller', color: '#4f81bd', door: [26, 4] },
+    { id: 3, name: 'Fletcher', color: '#9b59b6', door: [4, 16] },
+    { id: 4, name: 'Cooper', color: '#e67e22', door: [14, 16] },
+    { id: 5, name: 'Thatcher', color: '#16a085', door: [25, 16] },
+    { id: 6, name: 'Weaver', color: '#7f8c8d', door: [9, 8] },
+    { id: 7, name: 'Smith', color: '#d4ac0d', door: [20, 8] },
   ],
   letters: [1, 2, 3, 4, 5, 7],
-  terrain: [
-    ['=', 1, 5, 28, 1],
-    ['=', 3, 4, 1, 1], ['=', 26, 4, 1, 1],
-    ['=', 7, 6, 1, 4], ['=', 22, 6, 1, 4],
-    ['=', 7, 12, 1, 5], ['=', 22, 12, 1, 5],
-    ['=', 2, 17, 26, 1],
-    ['~', 1, 10, 28, 2],
-    ['b', 7, 10, 1, 2], ['b', 22, 10, 1, 2],
-    [',', 10, 12, 9, 2], [',', 24, 6, 3, 3], [',', 2, 7, 3, 2],
-    ['T', 12, 7, 6, 1], ['T', 9, 14, 2, 3], ['T', 18, 14, 2, 3],
-    ['T', 1, 12, 2, 3], ['T', 27, 12, 2, 2], ['T', 10, 2, 2, 2], ['T', 18, 2, 2, 2],
-    ['*', 5, 3, 1, 1], ['*', 23, 3, 1, 1], ['*', 16, 16, 1, 1], ['*', 6, 15, 1, 1],
-  ],
   dogs: [
     { path: [{ x: 8, y: 13 }, { x: 21, y: 13 }], speed: 3.2 },
     { path: [{ x: 23, y: 5 }, { x: 23, y: 9 }], speed: 2.2 },

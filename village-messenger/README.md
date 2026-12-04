@@ -29,7 +29,8 @@ python -m http.server 8000      # then open http://localhost:8000
 
 - **Step** = entering one tile. Mud costs 2 steps.
 - **Par** = true optimal route: Dijkstra distances + an exact solver over every way to split letters into trips (bag capacity) and order each trip. Walking the optimal route gives exactly Par.
-- **L1 Morning Round** (tutorial): 3 letters, bag holds 3, Par shown, no timer.
+- **L1 Morning Round** (tutorial): Post Office in the centre, 5 houses, a river with one bridge, tree groves forcing detours. 5 letters, bag holds 5, Par shown, no timer.
+- **Tiles** (level grids in `js/levels/`): 0 grass · 1 road (1.2x speed) · 2 tree/wall · 3 water · 4 bridge · 5 house · 6 house door (delivery) · 7 post office · 8 office door (pickup) · 9 mud (0.5x speed, 2 steps).
 - **L2 Storm Season** (hard): 6 letters, bag holds 2, river with 2 bridges, mud, 4 patrolling dogs (bite = +10 steps and the bag's letters go back to the office), 80 s limit, Par hidden until the end.
 - Grades: S = 100%, A ≥ 90%, B ≥ 80%, C ≥ 65%, else D. The results screen overlays your route on the optimal one.
 

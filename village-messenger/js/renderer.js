@@ -1,8 +1,9 @@
-// renderer.js — all drawing. Sprites are pure canvas shapes (no assets).
-// Static terrain + buildings are pre-rendered once per level to an offscreen
-// canvas; only animated things are drawn every frame.
+// renderer.js — all drawing, using canvas primitives only (no image files).
+// Static terrain + buildings are pre-rendered ONCE per level to an offscreen
+// canvas (getStaticLayer). Each frame only animated parts are drawn on top:
+// water waves, door markers, dogs, the player and effects.
 
-import { TILE, CANVAS_W, CANVAS_H, COLORS, T } from './config.js';
+import { TILE, CANVAS_W, CANVAS_H, COLORS, TILE_TYPE as TT } from './config.js';
 
 /** Deterministic 0..1 noise per tile, so decoration never flickers. */
 function hash(x, y, salt = 0) {
@@ -45,48 +46,91 @@ function drawGrass(g, x, y) {
   }
 }
 
+function drawFlowers(g, x, y) {
+  const px = x * TILE, py = y * TILE;
+  const colors = ['#f6d743', '#f28ab2', '#ffffff', '#c59df5'];
+  for (let i = 0; i < 4; i++) {
+    const fx = px + 5 + hash(x, y, i + 11) * 22, fy = py + 5 + hash(x, y, i + 17) * 22;
+    circle(g, fx, fy, 2.5, colors[(i + Math.floor(hash(x, y) * 4)) % 4]);
+    circle(g, fx, fy, 1, '#b5651d');
+  }
+}
+
+// Tiles a road connects to seamlessly (no edge line between them).
+const ROAD_LIKE = new Set([TT.ROAD, TT.DOOR, TT.OFFICE_DOOR, TT.BRIDGE]);
+
+/** Sandy road with pebbles and darker edge lines where it meets other terrain. */
+function drawRoad(g, map, x, y) {
+  const px = x * TILE, py = y * TILE;
+  g.fillStyle = COLORS.path;
+  g.fillRect(px, py, TILE, TILE);
+  g.fillStyle = 'rgba(120, 95, 50, 0.35)';
+  for (let i = 0; i < 4; i++) {
+    g.fillRect(px + hash(x, y, i + 3) * 26 + 3, py + hash(x, y, i + 9) * 26 + 3, 2, 2);
+  }
+  g.fillStyle = COLORS.roadEdge;
+  const open = (nx, ny) => ROAD_LIKE.has(map.getTile(nx, ny));
+  if (!open(x, y - 1)) g.fillRect(px, py, TILE, 2);
+  if (!open(x, y + 1)) g.fillRect(px, py + TILE - 2, TILE, 2);
+  if (!open(x - 1, y)) g.fillRect(px, py, 2, TILE);
+  if (!open(x + 1, y)) g.fillRect(px + TILE - 2, py, 2, TILE);
+}
+
+/** Draws one tile by its code (buildings themselves are drawn afterwards). */
 function drawTile(g, map, x, y) {
-  const t = map.terrainAt(x, y);
+  const t = map.getTile(x, y);
   const px = x * TILE, py = y * TILE;
   const cx = px + TILE / 2, cy = py + TILE / 2;
 
-  if (t === T.WATER || t === T.BRIDGE) {
+  if (t === TT.WATER || t === TT.BRIDGE) {
     g.fillStyle = COLORS.water;
     g.fillRect(px, py, TILE, TILE);
     // Foam where water meets land.
     g.fillStyle = COLORS.foam;
-    const land = (nx, ny) => ![T.WATER, T.BRIDGE].includes(map.terrainAt(nx, ny));
+    const land = (nx, ny) => ![TT.WATER, TT.BRIDGE].includes(map.getTile(nx, ny));
     if (land(x, y - 1)) g.fillRect(px, py, TILE, 3);
     if (land(x, y + 1)) g.fillRect(px, py + TILE - 3, TILE, 3);
     if (land(x - 1, y)) g.fillRect(px, py, 3, TILE);
     if (land(x + 1, y)) g.fillRect(px + TILE - 3, py, 3, TILE);
-    if (t === T.BRIDGE) {
+    if (t === TT.BRIDGE) {
+      // Water on the left/right means the bridge runs north-south;
+      // planks lie across the direction of travel, rails along it.
+      const northSouth = map.getTile(x - 1, y) === TT.WATER || map.getTile(x + 1, y) === TT.WATER;
       g.fillStyle = COLORS.bridge;
-      g.fillRect(px + 2, py, TILE - 4, TILE);
       g.strokeStyle = '#6e4724';
       g.lineWidth = 1;
-      for (let i = 0; i < TILE; i += 6) {
-        g.beginPath(); g.moveTo(px + 2, py + i + 0.5); g.lineTo(px + TILE - 2, py + i + 0.5); g.stroke();
+      if (northSouth) {
+        g.fillRect(px + 2, py, TILE - 4, TILE);
+        for (let i = 0; i < TILE; i += 6) {
+          g.beginPath(); g.moveTo(px + 2, py + i + 0.5); g.lineTo(px + TILE - 2, py + i + 0.5); g.stroke();
+        }
+        g.fillStyle = COLORS.bridgeRail;
+        g.fillRect(px, py, 3, TILE);
+        g.fillRect(px + TILE - 3, py, 3, TILE);
+      } else {
+        g.fillRect(px, py + 2, TILE, TILE - 4);
+        for (let i = 0; i < TILE; i += 6) {
+          g.beginPath(); g.moveTo(px + i + 0.5, py + 2); g.lineTo(px + i + 0.5, py + TILE - 2); g.stroke();
+        }
+        g.fillStyle = COLORS.bridgeRail;
+        g.fillRect(px, py, TILE, 3);
+        g.fillRect(px, py + TILE - 3, TILE, 3);
       }
-      g.fillStyle = COLORS.bridgeRail;
-      g.fillRect(px, py, 3, TILE);
-      g.fillRect(px + TILE - 3, py, 3, TILE);
     }
     return;
   }
 
   drawGrass(g, x, y);
   switch (t) {
-    case T.PATH: {
-      g.fillStyle = COLORS.path;
-      g.fillRect(px, py, TILE, TILE);
-      g.fillStyle = 'rgba(120, 95, 50, 0.35)';
-      for (let i = 0; i < 4; i++) {
-        g.fillRect(px + hash(x, y, i + 3) * 28 + 2, py + hash(x, y, i + 9) * 28 + 2, 2, 2);
-      }
+    case TT.GRASS:
+      if (hash(x, y, 42) < 0.07) drawFlowers(g, x, y);
       break;
-    }
-    case T.MUD: {
+    case TT.ROAD:
+    case TT.DOOR:
+    case TT.OFFICE_DOOR:
+      drawRoad(g, map, x, y);
+      break;
+    case TT.MUD: {
       g.fillStyle = COLORS.mud;
       roundRect(g, px + 1, py + 1, TILE - 2, TILE - 2, 6);
       g.fill();
@@ -94,7 +138,7 @@ function drawTile(g, map, x, y) {
       circle(g, px + 10 + hash(x, y, 5) * 14, py + 12 + hash(x, y, 6) * 12, 3, '#8a6338');
       break;
     }
-    case T.TREE: {
+    case TT.TREE: {
       circle(g, cx + 3, cy + 5, 13, 'rgba(0,0,0,0.25)');
       g.fillStyle = COLORS.trunk;
       g.fillRect(cx - 2, cy + 4, 4, 9);
@@ -104,26 +148,8 @@ function drawTile(g, map, x, y) {
       circle(g, cx - 5, cy - 6, 3, 'rgba(255,255,255,0.18)');
       break;
     }
-    case T.FLOWER: {
-      const colors = ['#f6d743', '#f28ab2', '#ffffff', '#c59df5'];
-      for (let i = 0; i < 4; i++) {
-        const fx = px + 5 + hash(x, y, i + 11) * 22, fy = py + 5 + hash(x, y, i + 17) * 22;
-        circle(g, fx, fy, 2.5, colors[(i + Math.floor(hash(x, y) * 4)) % 4]);
-        circle(g, fx, fy, 1, '#b5651d');
-      }
-      break;
-    }
-    case T.FENCE: {
-      g.fillStyle = '#8a6a44';
-      g.fillRect(px, cy - 6, TILE, 3);
-      g.fillRect(px, cy + 2, TILE, 3);
-      g.fillStyle = '#6b4f30';
-      g.fillRect(px + 3, cy - 10, 4, 18);
-      g.fillRect(px + TILE - 7, cy - 10, 4, 18);
-      break;
-    }
     default:
-      break;
+      break; // HOUSE / OFFICE: grass under the building sprite
   }
 }
 
@@ -183,17 +209,23 @@ function drawBuilding(g, b) {
     g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText('POST', cx - 7, cy + 1);
   } else {
-    // House number badge + family name
-    circle(g, cx, cy - 4, 10, '#fdf6e3');
-    g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1.5;
-    g.beginPath(); g.arc(cx, cy - 4, 10, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#2b2b2b';
-    g.font = 'bold 13px system-ui, sans-serif';
+    // Family name painted on the roof
+    g.font = 'bold 10px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(b.id), cx, cy - 3);
-    g.font = 'bold 9px system-ui, sans-serif';
-    g.fillStyle = 'rgba(255,255,255,0.95)';
-    g.fillText(b.name.toUpperCase(), cx, cy + 13);
+    g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    g.fillText(b.name.toUpperCase(), cx + 1, cy - 3);
+    g.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    g.fillText(b.name.toUpperCase(), cx, cy - 4);
+
+    // Number plate above the door (straddles the roof's bottom edge)
+    const plateW = 18, plateH = 13, plateY = y + roofH - plateH + 4;
+    g.fillStyle = '#fdf6e3';
+    roundRect(g, doorCx - plateW / 2, plateY, plateW, plateH, 3);
+    g.fill();
+    g.strokeStyle = '#3a2a18'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#2b2b2b';
+    g.font = 'bold 11px system-ui, sans-serif';
+    g.fillText(String(b.id), doorCx, plateY + plateH / 2 + 0.5);
   }
 
   // Doormat on the doorstep
@@ -202,7 +234,7 @@ function drawBuilding(g, b) {
 }
 
 /** Pre-renders terrain + buildings into an offscreen canvas. */
-export function buildStaticLayer(map) {
+function buildStaticLayer(map) {
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
@@ -212,19 +244,43 @@ export function buildStaticLayer(map) {
   return canvas;
 }
 
+// One pre-rendered layer per level: restarts and menu visits reuse it.
+const staticLayerCache = new Map();
+
+/** Returns the cached static layer for `key` (e.g. level id), building it once. */
+export function getStaticLayer(key, map) {
+  if (!staticLayerCache.has(key)) staticLayerCache.set(key, buildStaticLayer(map));
+  return staticLayerCache.get(key);
+}
+
 // ----------------------------------------------------------- dynamic layer
 
+/**
+ * Animated water: two sine-wave lines per water tile. The phase is based on
+ * world x, so waves line up across neighbouring tiles and drift with time.
+ * Drawn every frame on top of the static layer (the only animated terrain).
+ */
 export function drawWaterShimmer(ctx, map, time) {
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  const STEP = 8; // px between wave samples
+  ctx.save();
   ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
   for (const { x, y } of map.waterTiles) {
-    const phase = (time * 10 + hash(x, y) * TILE) % TILE;
-    const px = x * TILE, py = y * TILE + 8 + hash(x, y, 3) * 16;
-    ctx.beginPath();
-    ctx.moveTo(px + phase - 6, py);
-    ctx.quadraticCurveTo(px + phase - 3, py - 2, px + phase, py);
-    ctx.stroke();
+    const px = x * TILE, py = y * TILE;
+    for (let k = 0; k < 2; k++) {
+      const baseY = py + 10 + k * 13;
+      const phase = time * (2.2 + k * 0.6) + y * 1.7 + k * 2;
+      ctx.strokeStyle = k ? COLORS.waveDim : COLORS.wave;
+      ctx.beginPath();
+      for (let sx = 0; sx <= TILE; sx += STEP) {
+        const wx = px + sx;
+        const wy = baseY + Math.sin(wx * 0.18 + phase) * 2;
+        if (sx === 0) ctx.moveTo(wx + 3, wy); else ctx.lineTo(Math.min(wx, px + TILE - 3), wy);
+      }
+      ctx.stroke();
+    }
   }
+  ctx.restore();
 }
 
 /** Pulsing ring + bouncing arrow over a doorstep. */

@@ -10,7 +10,6 @@ export const CANVAS_H = ROWS * TILE;     // 640
 
 // ---------------------------------------------------------------- movement
 export const PLAYER_SPEED = 6.5;         // tiles per second on normal ground
-export const MUD_SLOWDOWN = 0.45;        // speed multiplier while stepping into mud
 export const MAX_DT = 0.05;              // clamp frame delta (tab switches, hitches)
 
 // ----------------------------------------------------------------- hazards
@@ -33,9 +32,12 @@ export const TIMERS = Object.freeze({
 export const COLORS = Object.freeze({
   background: '#1d1a16',
   grassHue: 100,            // grass is drawn as hsl(grassHue, 36%, 38–43%)
-  path: '#d6c08a',
+  path: '#d6c08a',          // sandy road
+  roadEdge: 'rgba(110, 82, 40, 0.55)',
   water: '#3b78c2',
   foam: 'rgba(220, 240, 255, 0.55)',
+  wave: 'rgba(255, 255, 255, 0.38)',
+  waveDim: 'rgba(255, 255, 255, 0.2)',
   bridge: '#9c6b3c',
   bridgeRail: '#5a391c',
   mud: '#6e4b2a',
@@ -59,24 +61,37 @@ export const COLORS = Object.freeze({
   placeholderInk: '#f3e9d6',
 });
 
-// ---------------------------------------------------------------- terrain
-// Terrain characters used by level definitions.
-export const T = Object.freeze({
-  GRASS: '.',
-  PATH: '=',
-  TREE: 'T',
-  WATER: '~',
-  BRIDGE: 'b',
-  MUD: ',',
-  FLOWER: '*',
-  FENCE: 'f',
+// ------------------------------------------------------------------ tiles
+// Tile codes used in level grids (see js/levels/*.js).
+export const TILE_TYPE = Object.freeze({
+  GRASS: 0,        // walkable
+  ROAD: 1,         // walkable, faster
+  TREE: 2,         // wall / tree, blocked
+  WATER: 3,        // blocked
+  BRIDGE: 4,       // walkable
+  HOUSE: 5,        // blocked (building footprint)
+  DOOR: 6,         // walkable, delivery point (doorstep below a house)
+  OFFICE: 7,       // blocked (post office footprint)
+  OFFICE_DOOR: 8,  // walkable, pickup point
+  MUD: 9,          // walkable, slow (Level 2)
 });
 
-export const SOLID_TERRAIN = new Set([T.TREE, T.WATER, T.FENCE]);
+export const WALKABLE_TILES = new Set([
+  TILE_TYPE.GRASS, TILE_TYPE.ROAD, TILE_TYPE.BRIDGE,
+  TILE_TYPE.DOOR, TILE_TYPE.OFFICE_DOOR, TILE_TYPE.MUD,
+]);
 
-// Step cost of ENTERING a tile. Anything not listed costs 1.
-// The optimal-route solver uses the exact same table, so scoring is fair.
-export const TERRAIN_COST = Object.freeze({ [T.MUD]: 2 });
+// Movement speed multiplier for ENTERING a tile (anything unlisted = 1.0).
+export const SPEED_MODIFIER = Object.freeze({
+  [TILE_TYPE.ROAD]: 1.2,
+  [TILE_TYPE.GRASS]: 1.0,
+  [TILE_TYPE.MUD]: 0.5,
+});
+
+// Step cost of ENTERING a tile (anything unlisted = 1). Speed only changes
+// how fast you walk; steps are what scoring counts. The optimal-route solver
+// uses this same table, so Par is always reachable.
+export const STEP_COST = Object.freeze({ [TILE_TYPE.MUD]: 2 });
 
 // ----------------------------------------------------------------- scoring
 // Efficiency (par / steps) thresholds, best first.

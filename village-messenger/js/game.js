@@ -31,7 +31,7 @@ import { evaluateRun } from './scoring.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import {
-  buildStaticLayer, drawWaterShimmer, drawDoorMarker, drawPlayer, drawDog, drawRoute,
+  getStaticLayer, drawWaterShimmer, drawDoorMarker, drawPlayer, drawDog, drawRoute,
 } from './renderer.js';
 
 export const LEVELS = [level1, level2];
@@ -93,7 +93,7 @@ function createStates(g) {
     // ---------------------------------------------------------- PLAYING
     [STATE.PLAYING]: {
       enter() {
-        if (g.session.level.tutorial) g.hint('start', 'Pick your letters: press 1–3 (or E / Space for all).');
+        if (g.session.level.tutorial) g.hint('start', `Pick your letters: press 1–${g.session.mail.letters.length} (or E / Space for all).`);
       },
       update(dt) { g.updatePlaying(dt); },
       render(ctx) {
@@ -269,14 +269,14 @@ export class Game {
 
   createSession(index) {
     const level = LEVELS[index];
-    const map = new TileMap(level);
+    const map = new TileMap(level.grid, level.houses);
     const office = map.office.door;
     const doors = level.letters.map((id) => map.house(id).door);
     const optimal = computeOptimalRoute(map, office, office, doors, level.capacity);
     if (!optimal.reachable) console.warn(`Level ${level.id}: some doorstep is unreachable`);
     return {
       index, level, map, optimal,
-      staticLayer: buildStaticLayer(map),
+      staticLayer: getStaticLayer(level.id, map), // built once per level
       player: new Player(office.x, office.y),
       mail: new MailBag(level.letters, level.capacity),
       dogs: level.dogs.map((d) => new Dog(d)),

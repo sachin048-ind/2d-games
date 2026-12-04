@@ -1,46 +1,64 @@
-// level1.js — "Morning Round" (tutorial). Pure data, see the format notes below.
+// level1.js — "Morning Round" (tutorial). Hand-designed 30x20 village.
 //
-// terrain:    [char, x, y, w, h] rectangles painted in order over a grass
-//             field with a tree border (later entries overwrite earlier).
-// postOffice / houses: building footprints (solid). The doorstep is the tile
-//             directly below the bottom-centre of the footprint.
-// letters:    one entry per letter = the house id it must be delivered to.
-// dogs:       patrol rails (tile waypoints, walked back and forth).
+// Tile codes (see map.js): 0 grass · 1 road · 2 tree/wall · 3 water · 4 bridge
+//   5 house · 6 house door · 7 post office · 8 post office door · 9 mud
+//
+// Layout notes:
+//  - Post Office sits in the centre; its door (8) opens onto the middle road.
+//  - Houses 1–3 are north of the river; houses 4–5 are south of it and can
+//    only be reached over the single bridge (col 21), so their order matters.
+//  - Tree groves beside House 1, House 3 and east of the Post Office force
+//    detours: the obvious road is not always the shortest route.
+//  - Roads (1) are 20% faster to walk on but cost the same steps as grass.
 
 import { TIMERS } from '../config.js';
+import { gridFromStrings } from '../map.js';
 
 export default {
   id: 1,
   name: 'Morning Round',
   tag: 'Tutorial',
-  capacity: 3,
+  capacity: 5,
   timeLimit: TIMERS.LEVEL1_LIMIT,
   showPar: true,
   tutorial: true,
-  postOffice: { x: 13, y: 2, w: 4, h: 3 },
+  grid: gridFromStrings([
+    '222222222222222222222222222222', // 0
+    '200000022000000000000020000002', // 1
+    '200555022000200000000020555002', // 2   House 1 (west)        House 2 (east)
+    '200555022000200000000020555002', // 3
+    '200060022000200000000000060002', // 4   doors
+    '211111111111111111111111111112', // 5   north road
+    '200000000010000002220100000002', // 6
+    '200000220010077772220100000222', // 7   Post Office (centre), grove east of it
+    '200555220010077772220100000222', // 8   House 3
+    '200555220010077772220100000222', // 9
+    '200060000010000800000100000002', // 10  House 3 door · Post Office door
+    '211111111111111111111111111112', // 11  middle road
+    '222222200000000000000100000002', // 12  riverbank trees
+    '233333333333333333333433333332', // 13  river — one bridge at col 21
+    '233333333333333333333433333332', // 14
+    '200055500222222220000100555002', // 15  House 4 (south-west) · grove · House 5
+    '200055500222222220000100555002', // 16
+    '211116111111111111111111161112', // 17  south road with doors
+    '200000000000000000000000000002', // 18
+    '222222222222222222222222222222', // 19
+  ]),
   houses: [
-    { id: 1, name: 'Baker', x: 3, y: 3, w: 3, h: 2, color: '#c0504d' },
-    { id: 2, name: 'Miller', x: 23, y: 3, w: 3, h: 2, color: '#4f81bd' },
-    { id: 3, name: 'Fletcher', x: 4, y: 13, w: 3, h: 2, color: '#9b59b6' },
-    { id: 4, name: 'Cooper', x: 22, y: 13, w: 3, h: 2, color: '#e67e22' },
+    { id: 1, name: 'Baker', color: '#c0504d', door: [4, 4] },
+    { id: 2, name: 'Miller', color: '#4f81bd', door: [25, 4] },
+    { id: 3, name: 'Fletcher', color: '#9b59b6', door: [4, 10] },
+    { id: 4, name: 'Cooper', color: '#e67e22', door: [5, 17] },
+    { id: 5, name: 'Thatcher', color: '#16a085', door: [25, 17] },
   ],
-  letters: [1, 2, 3],
-  terrain: [
-    ['=', 2, 6, 26, 1],
-    ['=', 4, 5, 1, 1], ['=', 24, 5, 1, 1], ['=', 15, 5, 1, 1],
-    ['=', 5, 7, 1, 9],
-    ['=', 23, 7, 1, 9],
-    ['~', 11, 9, 8, 4],
-    ['T', 8, 2, 2, 2], ['T', 19, 2, 2, 2], ['T', 1, 10, 3, 2], ['T', 26, 10, 2, 2],
-    ['T', 9, 15, 3, 2], ['T', 17, 15, 4, 2], ['T', 12, 17, 6, 1],
-    ['*', 7, 8, 2, 1], ['*', 20, 8, 2, 1], ['*', 14, 15, 2, 1],
-  ],
+  letters: [1, 2, 3, 4, 5],
   dogs: [],
   intro: [
     'Welcome, new messenger! You start on the <b>Post Office</b> doorstep.',
-    'Press <kbd>1</kbd>–<kbd>3</kbd> to pick letters (or <kbd>Space</kbd> to take all).',
+    'Press <kbd>1</kbd>–<kbd>5</kbd> to pick letters (or <kbd>E</kbd>/<kbd>Space</kbd> to take all).',
     'Step onto the <b>doorstep</b> of the matching house to deliver. Glowing rings mark your targets.',
-    'When your bag is empty and every letter is delivered, <b>return to the Post Office</b>.',
-    'Score = <b>Par ÷ your steps</b>. Par is the shortest possible route — plan before you walk!',
+    'The river has only <b>one bridge</b>. Roads are faster to walk, but every tile costs one step.',
+    'When every letter is delivered, <b>return to the Post Office</b>.',
+    'Score = <b>Par ÷ your steps</b>. Par is the shortest possible route, so plan before you walk!',
   ],
 };

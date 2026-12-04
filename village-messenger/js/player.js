@@ -1,7 +1,7 @@
 // player.js — the messenger. Grid-based movement with smooth tweening:
 // one tile per move, so every move is exactly one counted "step".
 
-import { DIRS, PLAYER_SPEED, MUD_SLOWDOWN } from './config.js';
+import { DIRS, PLAYER_SPEED } from './config.js';
 
 export class Player {
   constructor(x, y) { this.reset(x, y); this.dir = 'down'; }
@@ -28,7 +28,8 @@ export class Player {
     this.tx = nx; this.ty = ny;
     this.moving = true;
     this.progress = 0;
-    this.duration = 1 / (PLAYER_SPEED * (map.isMud(nx, ny) ? MUD_SLOWDOWN : 1));
+    // Speed depends on the tile being entered: road 1.2x, grass 1x, mud 0.5x.
+    this.duration = 1 / (PLAYER_SPEED * map.getSpeedModifier(nx, ny));
     return true;
   }
 
